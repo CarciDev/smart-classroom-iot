@@ -1,0 +1,81 @@
+{
+    "room_id": "H967",
+    "schedule": [
+        {
+            "dayOfWeek": 1,
+            "hour": 9,
+            "minute": 0,
+            "duration": 90,
+            "courseName": "SOEN 422 - Embedded Systems",
+            "instructor": "Dr. Smith"
+        },
+        {
+            "dayOfWeek": 1,
+            "hour": 14,
+            "minute": 0,
+            "duration": 75,
+            "courseName": "COMP 445 - Computer Networks",
+            "instructor": "Prof. Johnson"
+        },
+        {
+            "dayOfWeek": 2,
+            "hour": 11,
+            "minute": 45,
+            "duration": 75,
+            "courseName": "SOEN 341 - Software Process",
+            "instructor": "Dr. Garcia"
+        },
+        {
+            "dayOfWeek": 3,
+            "hour": 10,
+            "minute": 30,
+            "duration": 90,
+            "courseName": "COMP 353 - Database Systems",
+            "instructor": "Dr. Lee"
+        },
+        {
+            "dayOfWeek": 3,
+            "hour": 16,
+            "minute": 15,
+            "duration": 75,
+            "courseName": "SOEN 384 - Control Systems",
+            "instructor": "Prof. Martin"
+        },
+        {
+            "dayOfWeek": 4,
+            "hour": 13,
+            "minute": 15,
+            "duration": 105,
+            "courseName": "COMP 472 - Artificial Intelligence",
+            "instructor": "Dr. Zhang"
+        },
+        {
+            "dayOfWeek": 5,
+            "hour": 9,
+            "minute": 0,
+            "duration": 120,
+            "courseName": "SOEN 422 - Lab Session",
+            "instructor": "TA: Alex Wong"
+        },
+        {
+            "dayOfWeek": 5,
+            "hour": 14,
+            "minute": 45,
+            "duration": 75,
+            "courseName": "COMP 346 - Operating Systems",
+            "instructor": "Prof. Anderson"
+        }
+    ],
+    "metadata": {
+        "building": "EV Building",
+        "floor": 9,
+        "capacity": 20,
+        "equipment": [
+            "Projector",
+            "Whiteboard",
+            "HDMI",
+            "Ethernet"
+        ],
+        "notes": "Door Node Schedule for Room H967"
+    }
+}

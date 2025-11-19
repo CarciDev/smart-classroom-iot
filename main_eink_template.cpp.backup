@@ -1,0 +1,138 @@
+/*
+ * E-Ink Display Template for EK79686 2.7" Tri-Color Display
+ * Board: TTGO LoRa32 (or any ESP32)
+ * Library: Adafruit_EPD
+ *
+ * Hardware Connections:
+ * ----------------------
+ * Display Pin  ->  TTGO GPIO  ->  Function
+ * ECS (CS)     ->  15         ->  Chip Select
+ * D/C          ->  14         ->  Data/Command
+ * RST          ->  12         ->  Reset
+ * BUSY         ->  35         ->  Busy Signal (input-only OK)
+ * MOSI         ->  13         ->  Data Out
+ * SCK          ->  4          ->  Clock
+ * VCC          ->  3.3V       ->  Power
+ * GND          ->  GND        ->  Ground
+ * SRCS         ->  N/C        ->  Not Connected (SRAM disabled)
+ *
+ * Features:
+ * - Software SPI for flexible pin assignment
+ * - Works without SRAM chip
+ * - Tri-color support (Black and Red)
+ * - 264x176 pixel resolution
+ */
+
+#include "Adafruit_ThinkInk.h"
+
+// ===== PIN CONFIGURATION =====
+// Edit these to match your wiring
+#define EPD_MOSI 13  // Data out
+#define EPD_SCK 4    // Clock
+#define EPD_DC 14    // Data/Command
+#define EPD_CS 15    // Chip Select (ECS)
+#define EPD_RESET 12 // Reset
+#define EPD_BUSY 35  // Busy signal (can use input-only pin)
+#define SRAM_CS -1   // SRAM disabled (-1 = not used)
+
+// ===== DISPLAY SETUP =====
+// For EK79686 chipset: ThinkInk_270_Tricolor_Z70
+// Constructor: (MOSI, SCK, DC, RESET, CS, SRAM_CS, BUSY)
+ThinkInk_270_Tricolor_Z70 display(EPD_MOSI, EPD_SCK, EPD_DC, EPD_RESET, EPD_CS, SRAM_CS, EPD_BUSY);
+
+// ===== SETUP =====
+void setup()
+{
+    // Serial for debugging
+    Serial.begin(115200);
+    delay(2000);
+    Serial.println("\n=== E-Ink Display Initialized ===");
+
+    // Initialize display
+    display.begin(THINKINK_TRICOLOR);
+    Serial.println("Display ready!");
+
+    // ===== YOUR CODE HERE =====
+    // Clear the display buffer
+    display.clearBuffer();
+
+    // Example: Draw two cubes
+    display.fillRect(20, 20, 80, 80, EPD_BLACK); // Black cube
+    display.fillRect(120, 20, 80, 80, EPD_RED);  // Red cube
+
+    // Example: Add text
+    display.setTextColor(EPD_BLACK);
+    display.setTextSize(2);
+    display.setCursor(30, 115);
+    display.print("Black");
+
+    display.setTextColor(EPD_RED);
+    display.setCursor(125, 115);
+    display.print("Red");
+
+    // Title
+    display.setTextColor(EPD_BLACK);
+    display.setTextSize(1);
+    display.setCursor(60, 5);
+    display.print("Cube Test");
+
+    // Send buffer to display (~15 seconds refresh time)
+    Serial.println("Updating display...");
+    display.display();
+    Serial.println("Update complete!");
+}
+
+// ===== MAIN LOOP =====
+void loop()
+{
+    // E-ink displays are static - no need to refresh constantly
+    // Only update when content changes
+
+    delay(10000);
+}
+
+/*
+ * QUICK REFERENCE - Adafruit GFX Drawing Functions:
+ * ==================================================
+ *
+ * Colors:
+ *   EPD_BLACK  - Black color
+ *   EPD_RED    - Red/accent color
+ *   EPD_WHITE  - White/background
+ *
+ * Basic Shapes:
+ *   display.drawPixel(x, y, color)
+ *   display.drawLine(x0, y0, x1, y1, color)
+ *   display.drawRect(x, y, width, height, color)        // Outline
+ *   display.fillRect(x, y, width, height, color)        // Filled
+ *   display.drawCircle(x, y, radius, color)             // Outline
+ *   display.fillCircle(x, y, radius, color)             // Filled
+ *   display.drawTriangle(x0, y0, x1, y1, x2, y2, color) // Outline
+ *   display.fillTriangle(x0, y0, x1, y1, x2, y2, color) // Filled
+ *   display.drawRoundRect(x, y, w, h, radius, color)    // Rounded corners
+ *   display.fillRoundRect(x, y, w, h, radius, color)
+ *
+ * Text:
+ *   display.setTextColor(color)
+ *   display.setTextSize(size)              // 1-10
+ *   display.setCursor(x, y)
+ *   display.print("text")
+ *   display.println("text with newline")
+ *
+ * Screen Control:
+ *   display.clearBuffer()                  // Clear to white
+ *   display.fillScreen(color)              // Fill with color
+ *   display.display()                      // Send to display (takes ~15s)
+ *
+ * Display Size:
+ *   display.width()   = 264 pixels
+ *   display.height()  = 176 pixels
+ *
+ * IMPORTANT NOTES:
+ * ----------------
+ * 1. Always call display.display() to show changes on screen
+ * 2. E-ink refresh takes ~15 seconds - be patient!
+ * 3. Don't refresh more than once every 180 seconds for display longevity
+ * 4. Coordinate system: (0,0) is top-left corner
+ * 5. Software SPI is slower but allows flexible pin assignment
+ */

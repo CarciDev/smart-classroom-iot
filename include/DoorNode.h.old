@@ -1,0 +1,245 @@
+/**
+ * DoorNode.h
+ *
+ * Door Node for TTGO LoRa32
+ * Displays room status and authentication on 2.7" tri-color eInk display
+ * Features:
+ * - Web-based admin panel with QR code access
+ * - R503 Fingerprint sensor authentication
+ * - RGB LED status indicator
+ * - RTC with class schedule display
+ * - WiFi web server for password toggle control
+ */
+
+#ifndef DOOR_NODE_H
+#define DOOR_NODE_H
+
+#include <Arduino.h>
+#include <WiFi.h>
+#include <WebServer.h>
+#include "Adafruit_ThinkInk.h"
+#include <ArduinoJson.h>
+#include <Adafruit_Fingerprint.h>
+#include "NanoController.h"
+#include "qrcode.h"
+#include <map>
+#include "CommonTypes.h"
+// #include <RadioLib.h>  // Enable when LoRa ready
+
+// ===== PIN DEFINITIONS =====
+// E-Ink Display (Software SPI)
+#define EPD_MOSI 13
+#define EPD_SCK 4
+#define EPD_DC 14
+#define EPD_CS 15
+#define EPD_RESET 12
+#define EPD_BUSY 35 // Input-only pin
+#define SRAM_CS -1  // Not used
+
+// Arduino Nano Serial Communication (RTC/RGB/Buzzer offload)
+// Using old RTC I2C pins which are now free
+#define NANO_RX 21 // Serial RX from Nano
+#define NANO_TX 22 // Serial TX to Nano
+
+// Hardware pins
+#define STATUS_LED_PIN 2   // Onboard LED
+#define MODE_BUTTON_PIN 0  // Boot button for mode toggle (active LOW)
+#define DOOR_SENSOR_PIN 34 // Door sensor (input only, active LOW)
+
+// R503 Fingerprint Sensor (UART2)
+#define FINGERPRINT_RX 23     // RX2 - connects to sensor TX
+#define FINGERPRINT_TX 0      // TX2 - connects to sensor RX (BOOT pin - careful!)
+#define FINGERPRINT_WAKEUP 34 // WAKEUP interrupt (input-only, HIGH when finger detected)
+
+// LoRa Radio - Hardware SPI (hardwired on TTGO board)
+// These pins are physically connected to SX127x chip - CANNOT be changed
+#define LORA_CS 18   // Chip Select
+#define LORA_RST 14  // Reset (shares with EPD_DC - LoRa must be disabled for e-ink)
+#define LORA_DIO0 26 // Interrupt 0 (CONFLICTS with RGB Red - LoRa must be disabled)
+#define LORA_DIO1 33 // Interrupt 1 (not exposed on headers)
+
+// ===== CONFIGURATION =====
+#define DISPLAY_UPDATE_INTERVAL 45000   // 45 seconds for development
+#define LORA_CHECK_INTERVAL 5000        // Check for LoRa messages every 5s
+#define MAX_SCHEDULE_ENTRIES 10         // Maximum classes per day
+#define FINGERPRINT_TIMEOUT_MS 5000     // Fingerprint scan timeout (ms) - renamed to avoid conflict
+#define FINGERPRINT_MIN_CONFIDENCE 50   // Minimum confidence score for authentication (0-255)
+#define MAX_FINGERPRINTS 127            // R503 max capacity
+#define PASSWORD_DISPLAY_DURATION 45000 // Password visible for 45 seconds (30s + 15s refresh)
+#define BUTTON_DEBOUNCE_DELAY 200       // Button debounce delay (ms)
+
+// WiFi & Web Server Configuration
+#define WIFI_STATION_SSID "phone"        // Station mode - connect to this network
+#define WIFI_STATION_PASSWORD "carci707" // Station mode password
+#define WIFI_SSID "DoorNode_H967"        // AP mode SSID (fallback)
+#define WIFI_PASSWORD "admin123"         // AP mode password (fallback)
+#define ADMIN_USERNAME "admin"
+#define ADMIN_PASSWORD "admin"
+#define WEB_SERVER_PORT 80
+
+// Room Configuration
+#define ROOM_ID "H967"
+#define DEFAULT_PIN "123456"
+#define MAX_OCCUPANCY 20
+
+// ===== DATA STRUCTURES =====
+
+// (Moved to CommonTypes.h)
+// WeatherPacket, ScheduleEntry, DisplayMode, RoomState
+
+// ===== DOOR NODE CLASS =====
+class DoorNode
+{
+public:
+    DoorNode();
+    ~DoorNode();
+
+    // Initialization
+    bool begin();
+
+    // Main update loop (non-blocking)
+    void update();
+
+    // Display control
+    void updateDisplay();
+    void showPassword();
+    void showStatus();
+
+    // Web server control
+    void togglePasswordMode(bool show); // Called from web interface
+
+    // Fingerprint authentication
+    bool enrollFingerprint(uint8_t id, String username = "");
+    int authenticateFingerprint();
+    bool deleteFingerprint(uint8_t id);
+    bool deleteAllFingerprints();
+    String listFingerprints();
+    void checkFingerprint(); // Non-blocking continuous check
+
+    // Schedule management
+    bool loadSchedule(const char *filename);
+    void getNextClass(char *buffer, size_t bufferSize);
+
+    // LoRa communication (stub - enable later)
+    void checkLoRaMessages();
+    void processWeatherPacket(WeatherPacket &packet);
+
+    // State getters
+    DisplayMode getDisplayMode() const { return displayMode; }
+    RoomState getRoomState() const { return roomState; }
+    bool isPasswordVisible() const { return passwordVisible; }
+
+    // Data accessors for Web Interface
+    uint8_t getCurrentOccupancy() const { return currentOccupancy; }
+    uint8_t getComfortScore() const { return comfortScore; }
+    String getComfortLevel() const { return comfortLevel; }
+    float getTemperature() const { return temperature; }
+    float getHumidity() const { return humidity; }
+    bool isDoorOpen() const { return digitalRead(DOOR_SENSOR_PIN) == LOW; }
+    unsigned long getDataAge() const { return millis() - lastPacketTime; }
+
+private:
+    // ===== HARDWARE OBJECTS =====
+    ThinkInk_270_Tricolor_Z70 *display;
+    Adafruit_Fingerprint *finger;
+    WebServer *webServer;
+    HardwareSerial *nanoSerial;
+    NanoController *nano;
+    // SX1276 *radio;  // Enable when LoRa ready
+
+    // ===== STATE VARIABLES =====
+    DisplayMode displayMode;
+    RoomState roomState;
+    bool passwordVisible;
+    bool nanoAvailable;
+    bool wifiConnected;
+    String webServerURL;
+    unsigned long passwordDisplayTime;
+    unsigned long lastButtonPress;
+    unsigned long lastFingerprintCheck;
+    bool fingerprintCheckInProgress;
+    static volatile bool buttonPressed;
+    static volatile bool fingerprintDetected; // WAKEUP interrupt flag
+
+    // Display update control (WeatherStation pattern)
+    bool displayNeedsUpdate;
+    bool pendingStatusUpdate; // Queue flag for LoRa updates during password display
+
+    // Weather data (from LoRa packets)
+    uint8_t currentOccupancy;
+    uint8_t comfortScore;
+    String comfortLevel;
+    float temperature;
+    float humidity;
+    unsigned long lastPacketTime;
+
+    // Schedule data
+    ScheduleEntry schedule[MAX_SCHEDULE_ENTRIES];
+    uint8_t scheduleCount;
+
+    // Fingerprint names mapping
+    std::map<uint8_t, String> fingerprintNames;
+    void loadFingerprintNames();
+    void saveFingerprintNames();
+    String getFingerprintName(uint8_t id);
+
+    // Timing
+    unsigned long lastDisplayUpdate;
+    unsigned long lastLoRaCheck;
+
+    // ===== PRIVATE METHODS =====
+
+    // WiFi & Web Server
+    bool initWiFi();
+    void initWebServer();
+    void handleRoot();
+    void handleLogin();
+    void handleTogglePassword();
+    void handleEnrollFingerprint();
+    void handleDeleteFingerprint();
+    void handleListFingerprints();
+    void handleNotFound();
+    bool checkAuthentication();
+    bool isAdmin(); // Check if current user has admin privileges
+    String generateQRCode();
+
+    // Display rendering
+    void displayPasswordMode();
+    void displayStatusMode();
+    void drawQRCode(int16_t x, int16_t y, const char *url);
+    void drawHeader();
+    void drawOccupancyGrid();
+    void drawComfortInfo();
+    void drawNextClass();
+    void drawFooter();
+
+    // RGB LED control
+    void setRGBColor(uint8_t red, uint8_t green, uint8_t blue);
+    void updateStatusLED();
+
+    // Fingerprint helpers
+    uint8_t getFingerprintEnroll(uint8_t id);
+    uint8_t getFingerprintID();
+
+    // Audio feedback
+    void playAuthSound(bool success);
+
+    // Utility
+    void centerText(const char *text, int16_t y, uint8_t textSize, uint16_t color);
+    String formatTime(const char *timeStr);
+    String getComfortLevel(uint8_t score);
+    RoomState determineRoomState();
+
+    // LoRa helpers (stub)
+    uint8_t calculateChecksum(WeatherPacket &packet);
+    bool validatePacket(WeatherPacket &packet);
+
+    // Interrupt handlers
+    static void IRAM_ATTR buttonISR();
+    static void IRAM_ATTR fingerprintWakeupISR();
+
+    // Static instance for web server callbacks
+    static DoorNode *instance;
+};
+
+#endif // DOOR_NODE_H
