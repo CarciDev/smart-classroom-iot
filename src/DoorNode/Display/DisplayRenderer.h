@@ -17,7 +17,7 @@
 // Display pins
 #define EPD_MOSI 13
 #define EPD_SCK 4
-#define EPD_DC 14
+#define EPD_DC 25
 #define EPD_CS 15
 #define EPD_RESET 12
 #define EPD_BUSY 35

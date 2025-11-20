@@ -22,7 +22,7 @@
 #include <Adafruit_Fingerprint.h>
 
 // ESP32 Hardware Serial2
-#define FINGERPRINT_RX 23
+#define FINGERPRINT_RX 39
 #define FINGERPRINT_TX 0
 
 HardwareSerial mySerial(2);

@@ -158,10 +158,6 @@ bool DoorNode::begin()
     attachInterrupt(digitalPinToInterrupt(FINGERPRINT_WAKEUP), fingerprintWakeupISR, RISING);
     Serial.println("  ✓ Fingerprint WAKEUP interrupt configured (GPIO 34)");
 
-    // Initialize LoRa (stub - disabled)
-    Serial.println("\n=== LoRa Radio ===");
-    Serial.println("  ⚠ LoRa disabled (enable with #define ENABLE_LORA)");
-
     // Initialize R503 Fingerprint Sensor
     Serial.println("\n=== Initializing R503 Fingerprint Sensor ===");
     HardwareSerial *fpSerial = new HardwareSerial(2);

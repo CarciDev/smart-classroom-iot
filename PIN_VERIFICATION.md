@@ -5,7 +5,7 @@ Based on your pinout image: **36, 39, 34, 35, 14, 12, 13, 15, 2, 0, 4, 25, 21, 2
 
 ---
 
-## ✅ VERIFIED PIN ASSIGNMENTS
+## ✅ VERIFIED PIN ASSIGNMENTS (Door Node)
 
 ### E-Ink Display (Software SPI)
 - ✅ MOSI → GPIO 13
@@ -15,23 +15,26 @@ Based on your pinout image: **36, 39, 34, 35, 14, 12, 13, 15, 2, 0, 4, 25, 21, 2
 - ✅ RST → GPIO 12
 - ✅ BUSY → GPIO 35
 
-### Sensors
-- ✅ DHT22 → GPIO 22 (CORRECTED from GPIO 16 which doesn't exist)
-- ✅ PIR → GPIO 25 (CORRECTED from GPIO 17 which doesn't exist)
-- ✅ Sound (KY-038) → GPIO 36 (ADC1_CH0) - using AO (analog output)
+### Arduino Nano Controller (UART)
+- ✅ NANO_RX → GPIO 21 (from Nano TX)
+- ✅ NANO_TX → GPIO 22 (to Nano RX)
+- Controls: RTC, RGB LED, Buzzer
 
-### User Interface
-- ✅ Button GOOD → GPIO 34 (input-only, needs 10kΩ pullup)
-- ✅ Button BAD → GPIO 39 (input-only, needs 10kΩ pullup)
-- ✅ Buzzer → GPIO 2
+### R503 Fingerprint Sensor (UART2)
+- ✅ FINGERPRINT_RX → GPIO 39 (input-only)
+- ✅ FINGERPRINT_TX → GPIO 0 (BOOT pin - safe after boot)
+- ✅ FINGERPRINT_WAKEUP → GPIO 34 (optional)
 
-### Actuators
-- ✅ Relay/Fan → GPIO 0 (BOOT pin - don't hold during power-on)
+### Status LED
+- ✅ STATUS_LED → GPIO 2 (onboard LED)
 
-### LoRa Radio (Built-in)
-- ⚠️ **Pre-wired internally** - just connect antenna
-- The LoRa module uses internal connections that are NOT exposed on GPIO headers
-- No user wiring required
+### Door Sensor (Optional)
+- ✅ DOOR_SENSOR → GPIO 34 (input-only, needs 10kΩ pullup)
+
+### LoRa Radio (Optional - Disabled by Default)
+- ⚠️ **Pre-wired internally** on TTGO hardware
+- Requires `#define ENABLE_LORA` to activate
+- No pin conflicts when disabled (default state)
 
 ---
 

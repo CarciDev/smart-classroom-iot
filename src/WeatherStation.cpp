@@ -156,23 +156,22 @@ bool WeatherStation::begin()
     Serial.println("  Display updated");
 
     // Initialize LoRa radio
-    Serial.println("\nInitializing LoRa SX1276 radio...");
-    Serial.printf("  Frequency: %.1f MHz\n", LORA_FREQUENCY);
-    Serial.printf("  Bandwidth: %.1f kHz\n", LORA_BANDWIDTH);
-    Serial.printf("  Spreading Factor: %d\n", LORA_SPREADING_FACTOR);
-
     int state = radio->begin(LORA_FREQUENCY, LORA_BANDWIDTH,
                              LORA_SPREADING_FACTOR, LORA_CODING_RATE,
                              LORA_SYNC_WORD, LORA_TX_POWER);
 
     if (state == RADIOLIB_ERR_NONE)
     {
-        Serial.println("  LoRa radio initialized successfully");
+        // Start receive mode (keeps radio ready for next transmission)
+        state = radio->startReceive();
+        if (state != RADIOLIB_ERR_NONE)
+        {
+            Serial.printf("✗ LoRa: Failed to start receive mode: %d\n", state);
+        }
     }
     else
     {
-        Serial.printf("  LoRa initialization failed, code: %d\n", state);
-        Serial.println("  Continuing without LoRa...");
+        Serial.printf("✗ LoRa initialization failed, code: %d\n", state);
     }
 
     // Setup interrupts
@@ -181,6 +180,13 @@ bool WeatherStation::begin()
     // Initial sensor read
     Serial.println("\nPerforming initial sensor read...");
     readSensors();
+
+    // Calculate initial comfort score
+    Serial.println("Calculating initial comfort score...");
+    calculateComfortScore();
+
+    // Send initial LoRa packet for immediate sync with DoorNode
+    sendLoRaPacket();
 
     Serial.println("\n=== Initialization Complete ===\n");
     chirpBuzzer(); // Signal ready
@@ -229,6 +235,9 @@ void WeatherStation::update()
         updateDisplay();
         lastDisplayUpdate = now;
     }
+
+    // No longer needed - Door Node accepts STATUS packets directly without handshake
+    // checkLoRaHandshake();
 
     // Transmit via LoRa periodically
     if (now - lastLoRaTransmit >= LORA_TRANSMIT_INTERVAL)
@@ -644,11 +653,37 @@ uint8_t WeatherStation::calculateChecksum(const WeatherPacket &packet)
     return checksum;
 }
 
+void printPacketHex(const WeatherPacket &packet, const char *label)
+{
+    const uint8_t *data = (const uint8_t *)&packet;
+    Serial.printf("%s (20 bytes): ", label);
+    for (size_t i = 0; i < sizeof(WeatherPacket); i++)
+    {
+        Serial.printf("%02X ", data[i]);
+        if (i == 9)
+            Serial.print(" | "); // Visual separator at halfway
+    }
+    Serial.println();
+
+    // Detailed field breakdown
+    Serial.printf("  Fields: nodeId=%d, type=%d, temp=%.1f, hum=%.1f, noise=%d, motion=%d, comfort=%d, fan=%d, time=%lu, check=0x%02X\n",
+                  packet.nodeId, packet.packetType, packet.temperature, packet.humidity,
+                  packet.noiseLevel, packet.motionCount, packet.comfortScore,
+                  packet.fanStatus, packet.timestamp, packet.checksum);
+}
+
+void WeatherStation::checkLoRaHandshake()
+{
+    // Handshake disabled - Weather Station only transmits STATUS packets
+    // Door Node listens and accepts STATUS packets directly
+    // No bidirectional communication needed
+}
+
 bool WeatherStation::sendLoRaPacket()
 {
-    WeatherPacket packet;
-    packet.nodeId = 1;     // Weather Station
-    packet.packetType = 0; // Status
+    WeatherPacket packet = {};           // Zero-initialize all fields
+    packet.nodeId = 1;                   // Weather Station
+    packet.packetType = PKT_TYPE_STATUS; // Regular status update
     packet.temperature = temperature;
     packet.humidity = humidity;
     packet.noiseLevel = noiseLevel;
@@ -656,18 +691,25 @@ bool WeatherStation::sendLoRaPacket()
     packet.comfortScore = comfortScore;
     packet.fanStatus = fanOn;
     packet.timestamp = millis();
+    packet.checksum = 0; // Initialize to 0 before calculating
     packet.checksum = calculateChecksum(packet);
+
+    Serial.printf("Transmitting packet - Checksum: 0x%02X, Size: %d bytes\n",
+                  packet.checksum, sizeof(packet));
+    printPacketHex(packet, "TX STATUS");
 
     int state = radio->transmit((uint8_t *)&packet, sizeof(packet));
 
     if (state == RADIOLIB_ERR_NONE)
     {
         Serial.println("LoRa packet transmitted successfully");
+        radio->startReceive();
         return true;
     }
     else
     {
         Serial.printf("LoRa transmission failed, code: %d\n", state);
+        radio->startReceive();
         return false;
     }
 }

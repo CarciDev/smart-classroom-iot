@@ -71,13 +71,14 @@
 #include <DHT.h>
 #include <RadioLib.h>
 #include "Adafruit_ThinkInk.h"
+#include "CommonTypes.h" // Use shared WeatherPacket definition
 
 // ===== PIN DEFINITIONS =====
 
 // E-Ink Display (Software SPI)
 #define EPD_MOSI 13
 #define EPD_SCK 4
-#define EPD_DC 14
+#define EPD_DC 21
 #define EPD_CS 15
 #define EPD_RESET 12
 #define EPD_BUSY 35
@@ -101,7 +102,7 @@
 // The actual LoRa module is pre-wired internally on TTGO board
 // Some of these GPIO numbers may not be accessible on your pin headers
 #define LORA_CS 18
-// #define LORA_RST 23  // Using board's LORA_RST (GPIO 14) from pins_arduino.h
+#define LORA_RST 23 // Explicitly defined to match working test code
 #define LORA_DIO0 26
 #define LORA_DIO1 33 // May not be accessible
 #define LORA_DIO2 32 // May not be accessible
@@ -112,7 +113,7 @@
 #define SOUND_SAMPLE_WINDOW 50        // Sound amplitude sample window (ms)
 #define SENSOR_READ_INTERVAL 5000     // Read sensors every 5 seconds
 #define DISPLAY_UPDATE_INTERVAL 60000 // Update display every 60 seconds (1 minute)
-#define LORA_TRANSMIT_INTERVAL 60000  // Transmit via LoRa every 60 seconds
+#define LORA_TRANSMIT_INTERVAL 30000  // Transmit via LoRa every 30 seconds
 #define COMFORT_CALC_INTERVAL 60000   // Calculate comfort score every minute
 #define MOTION_WINDOW_MS 900000       // 15-minute motion tracking window
 #define ROOM_EMPTY_TIMEOUT 1800000    // 30 minutes no motion = empty room
@@ -141,20 +142,7 @@
 
 // ===== DATA STRUCTURES =====
 
-// LoRa packet structure
-struct WeatherPacket
-{
-    uint8_t nodeId;       // 1 = Weather Station, 2 = Door Node
-    uint8_t packetType;   // 0=Status, 1=Alert, 2=Rating
-    float temperature;    // °C
-    float humidity;       // %
-    uint16_t noiseLevel;  // Raw ADC value (0-4095)
-    uint8_t motionCount;  // Motion events in last 15 min
-    uint8_t comfortScore; // 0-100
-    bool fanStatus;       // Fan ON/OFF
-    uint32_t timestamp;   // millis()
-    uint8_t checksum;     // XOR checksum
-} __attribute__((packed));
+// WeatherPacket is defined in CommonTypes.h (shared with DoorNode)
 
 // Rating event structure
 struct RatingEvent
@@ -276,6 +264,7 @@ private:
     void updateAverages(); // Calculate averages from samples
 
     uint8_t calculateChecksum(const WeatherPacket &packet);
+    void checkLoRaHandshake(); // No-op (handshake disabled)
 };
 
 #endif // WEATHER_STATION_H

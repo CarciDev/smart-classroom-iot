@@ -10,17 +10,22 @@
 
 #include <Arduino.h>
 
-// Weather Station Packet (for future LoRa integration)
+// LoRa Packet Types
+#define PKT_TYPE_STATUS 0 // Regular status update
+#define PKT_TYPE_ALERT 1  // Alert condition
+#define PKT_TYPE_RATING 2 // User rating
+
+// Weather Station Packet (shared between WeatherStation and DoorNode)
 struct WeatherPacket
 {
-    uint8_t nodeId;     // 1=Weather Station
-    uint8_t packetType; // 0=Status, 1=Alert, 2=Rating
+    uint8_t nodeId;     // 1=Weather Station, 2=DoorNode
+    uint8_t packetType; // PKT_TYPE_* constants
     float temperature;
     float humidity;
     uint16_t noiseLevel;
     uint8_t motionCount;
     uint8_t comfortScore;
-    bool fanStatus;
+    uint8_t fanStatus; // 0=OFF, 1=ON (uint8_t instead of bool for consistent size)
     uint32_t timestamp;
     uint8_t checksum;
 } __attribute__((packed));

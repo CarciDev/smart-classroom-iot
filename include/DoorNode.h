@@ -27,7 +27,7 @@
 #define ENABLE_NANO_CONTROLLER // Arduino Nano (UART1: GPIO 21,22)
 #define ENABLE_WIFI_WEB        // WiFi & Web Server
 #define ENABLE_SCHEDULER       // Schedule Manager
-// #define ENABLE_LORA              // LoRa (disabled by default)
+// #define ENABLE_LORA is set via platformio.ini build flag (-D ENABLE_LORA)
 // FINGERPRINT is ALWAYS enabled (UART2: GPIO 0,23) - this is what we're testing!
 
 // Configuration

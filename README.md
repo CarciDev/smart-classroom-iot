@@ -1,32 +1,60 @@
-# TTGO LoRa32 Weather Station
+# TTGO LoRa32 Smart Room Monitoring System
 
-Complete environmental monitoring system for room comfort assessment with tri-color eInk display, multiple sensors, LoRa communication, and automatic fan control.
+Complete dual-system environmental monitoring with **Weather Station** and **Door Node** featuring tri-color eInk displays, biometric authentication, and optional LoRa wireless communication.
 
 ## 🎯 Project Overview
 
-This weather station monitors:
+### Weather Station
+Monitors environmental conditions:
 - **Temperature & Humidity** (DHT22 sensor)
 - **Noise Level** (analog sound sensor)
 - **Room Activity** (PIR motion sensor)
 - **User Feedback** (Good/Bad rating buttons)
+- **Comfort Score** (0-100) calculation
+- **Automatic fan control** via relay
 
-It calculates a **Comfort Score** (0-100) and automatically controls a fan via relay based on environmental conditions.
+### Door Node (✅ Fully Implemented)
+Authentication and status display system:
+- **R503 Fingerprint Sensor** for biometric authentication
+- **Web-based admin panel** with QR code access
+- **2.7" Tri-color E-Ink Display** showing room status or access PIN
+- **Arduino Nano Controller** offloads RTC, RGB LED, and buzzer
+- **Class schedule display** from RTC
+- **Room status visualization** with occupancy and comfort data
+- **Optional LoRa** receiver (disabled by default)
 
 ## 📁 Project Structure
 
 ```
 SOEN422_FinalProject/
 ├── include/
-│   └── WeatherStation.h          # Complete class interface with pinout docs
+│   ├── WeatherStation.h          # Weather Station interface
+│   ├── DoorNode.h                # Door Node main orchestrator
+│   ├── NanoController.h          # Arduino Nano UART interface
+│   └── CommonTypes.h             # Shared data structures
 ├── src/
-│   ├── main.cpp                   # Test program with 5-second fan test
-│   ├── WeatherStation.cpp         # Full weather station implementation
-│   └── main.cpp.old_eink_test    # Backup of previous eInk test
-├── platformio.ini                 # PlatformIO configuration with libraries
-├── WIRING_GUIDE.md               # **START HERE** - Complete wiring instructions
-├── EINK_SETUP.md                 # E-ink display setup reference
-├── IMAGE_GUIDE.md                # How to load images on display
-└── README.md                     # This file
+│   ├── main_weather_station.cpp  # Weather Station entry point
+│   ├── main_door_node.cpp        # Door Node entry point  
+│   ├── WeatherStation.cpp        # Weather Station implementation
+│   ├── DoorNode.cpp              # Door Node implementation (legacy)
+│   └── DoorNode/                 # Modular Door Node components
+│       ├── Auth/                 # Fingerprint authentication
+│       ├── Display/              # E-Ink rendering modules
+│       ├── Hardware/             # GPIO and hardware management
+│       ├── Web/                  # Web server and admin panel
+│       ├── Schedule/             # RTC and class schedule
+│       ├── Core/                 # LoRa communication (optional)
+│       └── Utils/                # Comfort calculation, validation
+├── arduino_nano_rtc_rgb/     # Arduino Nano firmware (RTC/RGB/Buzzer)
+├── test/                     # Individual component tests
+├── platformio.ini            # Build configuration
+├── WIRING_GUIDE.md           # Weather Station wiring
+├── DOOR_NODE_WIRING_GUIDE.md # **START HERE for Door Node**
+├── DOOR_NODE_REQUIREMENTS.md # Door Node feature documentation
+├── NANO_SETUP.md             # Arduino Nano setup guide
+├── TTGO_NANO_WIRING.md       # TTGO ⟷ Nano connections
+├── PIN_ALLOCATION.md         # Complete GPIO pin analysis
+└── README.md                 # This file
 ```
 
 ## 🚀 Quick Start
@@ -42,11 +70,27 @@ If you haven't already:
 pip install platformio
 ```
 
-### 3. Build and Upload
+### 3. Choose Your Build
+
+**Weather Station:**
 ```bash
 cd SOEN422_FinalProject
-pio run --target upload
+pio run -e weather_station --target upload
 pio device monitor
+```
+
+**Door Node:**
+```bash
+cd SOEN422_FinalProject  
+pio run -e door_node --target upload
+pio device monitor
+```
+
+**Enable LoRa** (optional, disabled by default):
+```bash
+# Edit platformio.ini and uncomment:
+build_flags = -D ENABLE_LORA
+# Then rebuild
 ```
 
 ### 4. Watch the Test Sequence
@@ -100,14 +144,20 @@ Cleaner UI matching mockup design:
 - **Bad Button** (GPIO 39): Negative rating + buzzer chirp
 - Ratings stored in circular buffer (last 10)
 
-### LoRa Communication
-Transmits status packets every 60 seconds:
+### LoRa Communication (Optional)
+
+**Status**: Disabled by default (`#ifdef ENABLE_LORA`)  
+**Purpose**: Wireless data transmission between Weather Station and Door Node
+
+When enabled, Weather Station transmits status packets every 60 seconds:
 - Node ID
 - Temperature, humidity, noise, motion
 - Comfort score
-- Fan status
+- Fan status  
 - Timestamp
 - Checksum
+
+**To enable**: Add `-D ENABLE_LORA` to `build_flags` in `platformio.ini`
 
 ## 🔌 Hardware Pinout Summary
 
@@ -315,15 +365,44 @@ See `WIRING_GUIDE.md` for detailed troubleshooting!
 - Button 1 (FALLING edge with debounce)
 - Button 2 (FALLING edge with debounce)
 
-## 🔮 Future Enhancements (Door Node)
+## ✅ Door Node Features (Fully Implemented)
 
-This Weather Station will communicate with a **Door Node** that:
-- Receives LoRa status packets
-- Displays room status on door-mounted eInk
-- Shows custom messages based on comfort level
-- Indicates room occupancy
+### Authentication System
+- **R503 Fingerprint Sensor** with bi-color LED ring
+- **Web Admin Panel** accessible via WiFi
+- **QR Code** on display for easy admin access
+- **127 fingerprint capacity** with username mapping
+- **Audio feedback** for successful/failed authentication
 
-Door Node implementation coming soon!
+### Display Modes
+1. **STATUS Mode** (default):
+   - Room occupancy grid (X/20)
+   - Comfort score and level
+   - Temperature & humidity
+   - Next class from schedule
+   - Web access QR code
+
+2. **PASSWORD Mode** (admin-toggled or fingerprint-triggered):
+   - Large room access PIN display
+   - 30-second countdown timer
+   - Web access QR code
+
+### Arduino Nano Offload
+- **DS1307 RTC** on Nano I2C for class schedule
+- **RGB LED** on Nano PWM pins for room status
+- **Buzzer** on Nano for audio feedback
+- **UART communication** (9600 baud) to TTGO
+- **Saves 5 GPIO pins** on TTGO for other features
+
+### Web Interface
+- **WiFi Station mode** (connects to existing network)
+- **Admin authentication** with session management
+- **Password display toggle** from web
+- **Fingerprint enrollment** with live LED feedback
+- **Fingerprint management** (list, delete)
+- **Real-time status** display
+
+See `DOOR_NODE_WIRING_GUIDE.md` and `DOOR_NODE_REQUIREMENTS.md` for complete details!
 
 ## 📄 License
 

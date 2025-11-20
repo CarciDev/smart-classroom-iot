@@ -13,7 +13,7 @@
 #include "NanoController.h"
 
 // Fingerprint sensor pins
-#define FINGERPRINT_RX 23
+#define FINGERPRINT_RX 39
 #define FINGERPRINT_TX 0
 #define FINGERPRINT_WAKEUP 34
 

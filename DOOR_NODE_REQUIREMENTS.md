@@ -49,10 +49,11 @@ The Door Node is a TTGO LoRa32-based authentication and room status display syst
 - LED Ring: Red/Blue for feedback
 
 **Pinout:**
-- TX (Sensor) → GPIO 23 (FINGERPRINT_RX)
-- RX (Sensor) → GPIO 0 (FINGERPRINT_TX) ⚠️ **BOOT pin - do not hold during power-on**
-- VCC → 3.3V or 5V (check sensor specs)
-- GND → GND
+- TX (Sensor Pin 3) → GPIO 39 (FINGERPRINT_RX) - Input-only pin
+- RX (Sensor Pin 4) ← GPIO 0 (FINGERPRINT_TX) ⚠️ **BOOT pin - do not hold LOW during power-on**
+- VCC (Pin 1) → 3.3V
+- 3.3VT (Pin 6) → 3.3V (touch sensor power)
+- GND (Pin 2) → GND
 
 **Authentication Workflow:**
 1. User places finger on sensor
@@ -124,14 +125,24 @@ Display shows:
 
 ---
 
-### 4. RGB LED Status Indicator
+### 4. RGB LED Status Indicator (On Arduino Nano)
 
-**Pin Connections:**
-- Red: GPIO 26 (PWM)
-- Green: GPIO 25 (PWM)
-- Blue: GPIO 22 (PWM)
+**Architecture:** RGB LED is connected to **Arduino Nano** (not TTGO directly) to save GPIO pins.
+
+**Control:** TTGO sends UART commands to Nano:  
+`RGB:red,green,blue\n` (e.g., `RGB:255,0,0\n` for red)
+
+**Arduino Nano Pin Connections:**
+- Red: D9 (PWM)
+- Green: D10 (PWM)
+- Blue: D11 (PWM)
 - Common Cathode: GND
 - Each channel: 220Ω resistor
+
+**TTGO ⟷ Nano Communication:**
+- GPIO 21 (RX) ← Nano D1 (TX)
+- GPIO 22 (TX) → Nano D0 (RX)
+- See NANO_SETUP.md for complete Nano wiring
 
 **Status Colors:**
 
@@ -147,15 +158,24 @@ Display shows:
 
 ---
 
-### 5. RTC & Class Schedule
+### 5. RTC & Class Schedule (On Arduino Nano)
 
-**RTC Module:** DS1307 with CR2032 backup battery
+**Architecture:** DS1307 RTC is connected to **Arduino Nano** (not TTGO directly) to save GPIO pins.
 
-**Pin Connections:**
-- SDA: GPIO 21
-- SCL: GPIO 19
-- VCC: 3.3V or 5V
-- GND: GND
+**RTC Module:** DS1307 with CR2032 backup battery  
+**Location:** Connected to Arduino Nano's I2C (A4/A5)
+
+**TTGO ⟷ Nano Communication:**
+- GPIO 21 (UART1 RX) ← Nano D1 (TX)
+- GPIO 22 (UART1 TX) → Nano D0 (RX)
+- Baud Rate: 9600
+- Commands: `TIME:GET\n`, `TIME:SET,timestamp\n`
+
+**Arduino Nano I2C Pins:**
+- SDA: A4 (to RTC)
+- SCL: A5 (to RTC)
+- VCC: 5V (to RTC)
+- GND: GND (to RTC)
 
 **Schedule Data Format** (`data/schedule.json`):
 ```json

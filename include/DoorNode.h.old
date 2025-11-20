@@ -47,14 +47,14 @@
 #define DOOR_SENSOR_PIN 34 // Door sensor (input only, active LOW)
 
 // R503 Fingerprint Sensor (UART2)
-#define FINGERPRINT_RX 23     // RX2 - connects to sensor TX
+#define FINGERPRINT_RX 39     // RX2 - connects to sensor TX
 #define FINGERPRINT_TX 0      // TX2 - connects to sensor RX (BOOT pin - careful!)
 #define FINGERPRINT_WAKEUP 34 // WAKEUP interrupt (input-only, HIGH when finger detected)
 
 // LoRa Radio - Hardware SPI (hardwired on TTGO board)
 // These pins are physically connected to SX127x chip - CANNOT be changed
 #define LORA_CS 18   // Chip Select
-#define LORA_RST 14  // Reset (shares with EPD_DC - LoRa must be disabled for e-ink)
+#define LORA_RST 23  // Reset (shares with EPD_DC - LoRa must be disabled for e-ink)
 #define LORA_DIO0 26 // Interrupt 0 (CONFLICTS with RGB Red - LoRa must be disabled)
 #define LORA_DIO1 33 // Interrupt 1 (not exposed on headers)
 

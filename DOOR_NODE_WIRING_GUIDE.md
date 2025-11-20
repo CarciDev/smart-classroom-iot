@@ -28,9 +28,10 @@ This guide provides comprehensive wiring instructions for the **Door Node** syst
 |-----------|----------|-------|
 | TTGO LoRa32 V1 | 1 | ESP32 with LoRa module |
 | 2.7" Tri-Color E-Ink Display | 1 | Adafruit 2.7" (264x176) |
-| DS1307 RTC Module | 1 | I2C real-time clock with CR2032 battery |
+| **Arduino Nano** | 1 | Offloads RTC, RGB LED, Buzzer (see NANO_SETUP.md) |
+| DS1307 RTC Module | 1 | Connected to Arduino Nano (I2C) with CR2032 battery |
 | **R503 Fingerprint Sensor** | 1 | Rugged panel mount with bi-color LED ring, MX1.0-6P connector |
-| RGB LED (Common Cathode) | 1 | Multi-color status indicator |
+| RGB LED (Common Cathode) | 1 | Connected to Arduino Nano (not TTGO) |
 | Passive Buzzer | 1 | 5V compatible |
 | CR2032 Battery | 1 | For RTC backup |
 
@@ -70,12 +71,10 @@ This guide provides comprehensive wiring instructions for the **Door Node** syst
 | **13** | EPD_MOSI | Output | E-Ink Display | Software SPI Data |
 | **14** | EPD_DC | Output | E-Ink Display | Data/Command Select |
 | **15** | EPD_CS | Output | E-Ink Display | Chip Select |
-| **19** | I2C SCL | I/O (I2C) | RTC DS1307 | I2C Clock |
-| **21** | I2C SDA | I/O (I2C) | RTC DS1307 | I2C Data |
-| **22** | RGB LED - Blue | Output (PWM) | RGB LED | 220Ω resistor, PWM capable |
-| **23** | FINGERPRINT_RX | Input (UART RX2) | R503 TXD (Pin 3) | Serial data from sensor |
-| **25** | RGB LED - Green | Output (PWM) | RGB LED | 220Ω resistor, PWM capable |
-| **26** | RGB LED - Red | Output (PWM) | RGB LED | 220Ω resistor, PWM capable |
+| **21** | NANO_RX | Input (UART1) | Arduino Nano TX | UART RX from Nano |
+| **22** | NANO_TX | Output (UART1) | Arduino Nano RX | UART TX to Nano |
+| **39** | FINGERPRINT_RX | Input-Only (UART RX2) | R503 TXD (Pin 3) | Serial data from sensor |
+
 | **34** | Door Sensor | Input-Only | Door Sensor (Optional) | Requires 10kΩ external pullup |
 | **35** | EPD_BUSY | Input-Only | E-Ink Display | Monitors display ready |
 
@@ -145,104 +144,101 @@ E-Ink Display (2.7")          TTGO LoRa32
 
 ---
 
-## 🕐 RTC DS1307 Wiring
+## 🎛️ Arduino Nano Controller (RTC, RGB LED, Buzzer Offload)
 
-### RTC Module: DS1307 with I2C Interface
+### Architecture: TTGO ⟷ Arduino Nano (UART Communication)
 
-**I2C Address**: 0x68 (fixed)  
-**Backup Battery**: CR2032 (maintains time when powered off)
+**Why Arduino Nano?** The TTGO LoRa32 has limited GPIO pins. To free up pins for the fingerprint sensor and e-ink display, we offload RTC, RGB LED, and buzzer control to an Arduino Nano. The Nano communicates with the TTGO via UART serial.
 
-### Pin Connections
+**Communication Protocol**: Simple text commands over UART (9600 baud)  
+**Components on Nano**: DS1307 RTC, RGB LED (3 pins), Passive Buzzer
 
-| RTC Pin | TTGO GPIO | Function | Wire Color (Suggested) |
-|---------|-----------|----------|------------------------|
-| VCC | 5V or 3.3V | Power | Red |
-| GND | GND | Ground | Black |
-| SDA | GPIO 21 | I2C Data | Blue |
-| SCL | GPIO 19 | I2C Clock | Yellow |
-| SQW | (Not used) | Square Wave Out | - |
+### Pin Connections (TTGO ⟷ Nano)
+
+| TTGO GPIO | Arduino Nano Pin | Function | Wire Color |
+|-----------|------------------|----------|------------|
+| GPIO 21 | D1 (TX) | UART RX (from Nano) | Blue |
+| GPIO 22 | D0 (RX) | UART TX (to Nano) | Yellow |
+| GND | GND | Common Ground | Black |
+| 5V | 5V/VIN | Power | Red |
 
 ### Wiring Diagram
 
 ```
-DS1307 RTC Module             TTGO LoRa32
-┌──────────────────┐          ┌──────────────┐
-│                  │          │              │
-│  VCC  ●──────────┼──────────┤ 5V or 3.3V   │
-│  GND  ●──────────┼──────────┤ GND          │
-│  SDA  ●──────────┼──────────┤ GPIO 21      │
-│  SCL  ●──────────┼──────────┤ GPIO 19      │
-│                  │          │              │
-│  [CR2032 Battery]│          │              │
-└──────────────────┘          └──────────────┘
+TTGO LoRa32              Arduino Nano
+┌──────────────┐         ┌──────────────────┐
+│              │         │                  │
+│  GPIO 21 ●───┼─────────┤ D1 (TX)          │  Blue
+│  GPIO 22 ●───┼─────────┤ D0 (RX)          │  Yellow
+│  GND     ●───┼─────────┤ GND              │  Black
+│  5V      ●───┼─────────┤ 5V/VIN           │  Red
+│              │         │                  │
+│              │         │  [DS1307 RTC]    │
+│              │         │  [RGB LED]       │
+│              │         │  [Buzzer]        │
+└──────────────┘         └──────────────────┘
 ```
 
+### Components on Arduino Nano
+
+**See TTGO_NANO_WIRING.md and NANO_SETUP.md for complete Nano wiring details:**
+- **DS1307 RTC**: Connected to Nano's I2C (A4/A5)
+- **RGB LED**: Connected to Nano's PWM pins (D9=Red, D10=Green, D11=Blue)
+- **Passive Buzzer**: Connected to Nano's D3
+
+### UART Commands (TTGO → Nano)
+
+| Command | Description | Example | Response |
+|---------|-------------|---------|----------|
+| `RGB:r,g,b\n` | Set RGB LED | `RGB:255,0,0\n` | `OK\n` |
+| `TIME:GET\n` | Get RTC time | `TIME:GET\n` | `TIME:2025-11-19 14:30:00\n` |
+| `TIME:SET,timestamp\n` | Set RTC time | `TIME:SET,1700412600\n` | `OK\n` |
+| `BUZZ:freq,dur\n` | Play buzzer | `BUZZ:2000,100\n` | `OK\n` |
+| `BUZZ:OFF\n` | Stop buzzer | `BUZZ:OFF\n` | `OK\n` |
+| `PING\n` | Test connection | `PING\n` | `PONG\n` |
+
 ### Important Notes
-- **Power**: Most DS1307 modules accept 5V or 3.3V (check datasheet)
-- **Pull-ups**: RTC modules usually have built-in 4.7kΩ pull-ups for I2C
-- **Battery**: Install CR2032 battery for time retention during power loss
-- **Shared I2C**: GPIO 21/19 are I2C bus (can add other I2C devices)
-- **Pin Selection**: GPIO 19 chosen as available pin on this TTGO variant
+- **UART1 on TTGO**: Uses hardware UART1 (not default Serial)
+- **Baud Rate**: 9600 (reliable for short distances)
+- **Cable Length**: Keep under 30cm for reliable serial communication
+- **Power**: Nano powered from TTGO 5V rail (ensure adequate current)
+- **Firmware**: Upload `arduino_nano_rtc_rgb/arduino_nano_rtc_rgb.ino` to Nano before connecting
 
 ---
 
-## 💡 RGB Status LED Wiring
+## 💡 RGB Status LED (On Arduino Nano)
 
-### RGB LED Configuration (Common Cathode)
+### RGB LED Configuration
 
-**Purpose**: Multi-color visual room state indicator (Available/In-Session/Warning/Alert)  
-**Type**: Common Cathode RGB LED (4-pin)
+**Location**: Connected to **Arduino Nano** (not TTGO directly)  
+**Control**: TTGO sends UART commands to Nano, Nano controls LED  
+**Purpose**: Multi-color visual room state indicator
 
-### Pin Connections
+**See NANO_SETUP.md for complete RGB LED wiring on the Nano side.**
 
-| RGB LED Pin | TTGO GPIO | Function | Notes |
-|-------------|-----------|----------|-------|
-| **Red (+)** | GPIO 26 | Red Channel | Through 220Ω resistor, PWM capable |
-| **Green (+)** | GPIO 25 | Green Channel | Through 220Ω resistor, PWM capable |
-| **Blue (+)** | GPIO 22 | Blue Channel | Through 220Ω resistor, PWM capable |
-| **Common Cathode (-)** | GND | Ground | Longest pin on LED |
+### Nano RGB LED Pins
 
-**Important**: Each color pin requires a separate 220Ω current-limiting resistor!
+| RGB LED Pin | Arduino Nano Pin | Function | Notes |
+|-------------|------------------|----------|-------|
+| Red (+) | D9 (PWM) | Red Channel | 220Ω resistor |
+| Green (+) | D10 (PWM) | Green Channel | 220Ω resistor |
+| Blue (+) | D11 (PWM) | Blue Channel | 220Ω resistor |
+| Common Cathode (-) | GND | Ground | Longest pin |
 
-### Wiring Diagram
+### Control from TTGO
 
+The TTGO sends RGB commands via UART:
+
+```cpp
+// Example: Set LED to red
+nano->setRGB(255, 0, 0);
+
+// Example: Set LED to green (available)
+nano->setRGB(0, 255, 0);
+
+// Example: Turn off LED
+nano->setRGB(0, 0, 0);
 ```
-RGB LED Wiring (Common Cathode):
-
-GPIO 26 (Red)   ----[220Ω]---- Red Anode (+)
-                                    |
-GPIO 25 (Green) ----[220Ω]---- Green Anode (+)  --- [RGB LED]
-                                    |
-GPIO 22 (Blue)  ----[220Ω]---- Blue Anode (+)
-                                    |
-GND -------------------------------- Common Cathode (-) [longest pin]
-```
-
-Or visually:
-```
-TTGO LoRa32                      RGB LED (Common Cathode)
-┌──────────────┐                 
-│              │                 ┌─────────────┐
-│  GPIO 26 ●───┼──[220Ω]────────┤ Red    (+)  │
-│              │                 │             │
-│  GPIO 25 ●───┼──[220Ω]────────┤ Green  (+)  │
-│              │                 │             │
-│  GPIO 22 ●───┼──[220Ω]────────┤ Blue   (+)  │
-│              │                 │             │
-│  GND     ●───┼─────────────────┤ Cathode (-) │ [longest pin]
-│              │                 └─────────────┘
-└──────────────┘
-```
-
-### RGB LED Identification
-
-**How to identify pins on a 4-pin RGB LED:**
-1. **Longest pin** = Common Cathode (-) → Connect to GND
-2. **First short pin** (next to long pin) = Red (+)
-3. **Second short pin** (opposite side) = Green (+)
-4. **Third short pin** = Blue (+)
-
-**Alternative**: Use RGB LED module (easier wiring, built-in resistors)
 
 ### RGB LED Color Mapping
 
@@ -320,7 +316,7 @@ void setRGBColor(uint8_t red, uint8_t green, uint8_t blue) {
 |----------|----------|-----------------|-------|
 | Pin 1 (VCC) | Power 3.3V | 3.3V rail | Main sensor power |
 | Pin 2 (GND) | Ground | GND | Common ground |
-| Pin 3 (TXD) | Sensor TX | **GPIO 23** (ESP32 RX2) | Serial data from sensor |
+| Pin 3 (TXD) | Sensor TX | **GPIO 39** (ESP32 RX2) | Serial data from sensor |
 | Pin 4 (RXD) | Sensor RX | **GPIO 0** (ESP32 TX2) | ⚠️ BOOT pin! See warning below |
 | Pin 5 (WAKEUP) | Finger detect | Not connected | Optional - can use GPIO 34 if needed |
 | Pin 6 (3.3VT) | Touch power | 3.3V rail | Touch sensor power (can share with VCC) |
@@ -334,7 +330,7 @@ R503 Fingerprint Sensor        TTGO LoRa32 (UART2)
 │                  │           │              │
 │  Pin 1 (VCC)   ●─┼───────────┤ 3.3V         │  Red wire
 │  Pin 2 (GND)   ●─┼───────────┤ GND          │  Black wire
-│  Pin 3 (TXD)   ●─┼───────────┤ GPIO 23 (RX2)│  Yellow wire (sensor → ESP32)
+│  Pin 3 (TXD)   ●─┼───────────┤ GPIO 39 (RX2)│  Yellow wire (sensor → ESP32)
 │  Pin 4 (RXD)   ●─┼───────────┤ GPIO 0 (TX2) │  Green wire (ESP32 → sensor)
 │  Pin 5 (WAKEUP)●─┼─── N/C    │              │  Blue wire (optional)
 │  Pin 6 (3.3VT) ●─┼───────────┤ 3.3V         │  White wire
@@ -367,7 +363,7 @@ R503 Fingerprint Sensor        TTGO LoRa32 (UART2)
 
 ```cpp
 // UART2 Configuration
-#define FINGERPRINT_RX 23  // R503 TXD (Pin 3) → ESP32 RX
+#define FINGERPRINT_RX 39  // R503 TXD (Pin 3) → ESP32 RX (Input-only pin)
 #define FINGERPRINT_TX 0   // R503 RXD (Pin 4) ← ESP32 TX (BOOT pin!)
 
 HardwareSerial mySerial(2);  // Use UART2

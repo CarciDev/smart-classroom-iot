@@ -24,7 +24,7 @@
 // ESP32 Hardware Serial2
 // RX2 = GPIO 23 (sensor TX - green wire)
 // TX2 = GPIO 0 (sensor RX - white wire) ⚠️ BOOT pin
-#define FINGERPRINT_RX 23
+#define FINGERPRINT_RX 39
 #define FINGERPRINT_TX 0
 
 // Create hardware serial for fingerprint sensor

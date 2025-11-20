@@ -49,7 +49,7 @@
                     │ • R503 Sensor        │
                     │ • Arduino Nano       │
                     │ • WiFi Radio         │
-                    │ • LoRa Radio (stub)  │
+                    │ • LoRa (optional)    │ ← #ifdef ENABLE_LORA
                     └──────────────────────┘
 ```
 

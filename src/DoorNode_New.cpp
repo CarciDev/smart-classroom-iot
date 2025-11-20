@@ -64,6 +64,14 @@ bool DoorNode::begin()
     Serial.println("║        Door Node Initialization        ║");
     Serial.println("╚════════════════════════════════════════╝");
 
+    // Verify struct size
+    Serial.println("\n=== Struct Size Verification ===");
+    Serial.printf("sizeof(WeatherPacket) = %d bytes (expected: 20)\n", sizeof(WeatherPacket));
+    Serial.printf("Field sizes: nodeId=%d, packetType=%d, temp=%d, hum=%d, noise=%d, motion=%d, comfort=%d, fan=%d, time=%d, check=%d\n",
+                  sizeof(uint8_t), sizeof(uint8_t), sizeof(float), sizeof(float), sizeof(uint16_t),
+                  sizeof(uint8_t), sizeof(uint8_t), sizeof(uint8_t), sizeof(uint32_t), sizeof(uint8_t));
+    Serial.println("================================\n");
+
     // Initialize hardware (GPIO, interrupts)
     hardware = new HardwareManager();
     if (!hardware->begin())
@@ -142,9 +150,12 @@ bool DoorNode::begin()
     stateManager = nullptr;
 #endif
 
-    // Initialize LoRa (stub)
+    // Initialize LoRa and listen for STATUS packets
     loraComm = new LoRaComm();
-    loraComm->begin();
+    if (loraComm->begin())
+    {
+        Serial.println("  ✓ LoRa ready - listening for STATUS packets");
+    }
 
 #ifdef ENABLE_WIFI_WEB
     // Initialize WiFi and web server
@@ -194,13 +205,26 @@ void DoorNode::update()
     // Check password timeout
     checkPasswordTimeout();
 
-    // Periodic display update (only in status mode)
-    checkPeriodicDisplayUpdate();
+    // Check if schedule changed (next class update) - update display
+    static char lastNextClass[64] = "";
+    if (scheduler && !passwordVisible && displayRenderer)
+    {
+        char currentNextClass[64];
+        scheduler->getNextClass(currentNextClass, sizeof(currentNextClass));
+        if (strcmp(lastNextClass, currentNextClass) != 0)
+        {
+            strcpy(lastNextClass, currentNextClass);
+            Serial.println("Next class changed - updating display");
+            updateDisplay();
+        }
+    }
 
-    // Check LoRa messages
+    // Check LoRa messages (check frequently)
+    checkLoRaMessages();
+
+    // Periodic maintenance
     if (now - lastLoRaCheck >= LORA_CHECK_INTERVAL)
     {
-        checkLoRaMessages();
         lastLoRaCheck = now;
 
         // Keep signal alive for demo purposes if LoRa is not actually receiving
@@ -442,50 +466,73 @@ void DoorNode::checkPasswordTimeout()
             Serial.println("Password display timeout - returning to status mode");
             passwordVisible = false;
             displayMode = MODE_STATUS;
-            updateDisplay();
-        }
-    }
-}
-
-void DoorNode::checkPeriodicDisplayUpdate()
-{
-    if (displayMode == MODE_STATUS && !passwordVisible)
-    {
-        unsigned long now = millis();
-
-        if (now - lastDisplayUpdate >= DISPLAY_UPDATE_INTERVAL)
-        {
-            Serial.println("Periodic display update triggered");
-            updateDisplay();
+            updateDisplay(); // Update when password times out
         }
     }
 }
 
 void DoorNode::checkLoRaMessages()
 {
-    if (!loraComm)
+    if (!loraComm || !loraComm->isReady())
         return;
 
     WeatherPacket packet;
     if (loraComm->checkMessages(packet))
     {
-        Serial.println("📦 Received Weather Station packet");
+        Serial.println("\n📦 Received Weather Station packet");
+        Serial.println("═══════════════════════════════════════");
 
-        // Update internal state
-        currentOccupancy = packet.motionCount > 0 ? random(5, 15) : 0;
-        comfortScore = packet.comfortScore;
-        temperature = packet.temperature;
-        humidity = packet.humidity;
+        // Validate node ID (should be 1 for WeatherStation)
+        if (packet.nodeId != 1)
+        {
+            Serial.printf("  ⚠ Unexpected node ID: %d (expected 1)\n", packet.nodeId);
+            return;
+        }
+
+        // Update internal state with AGGREGATED data from WeatherStation
+        // WeatherStation sends 30-second averages (6 samples @ 5-sec intervals)
+        temperature = packet.temperature;   // Averaged temperature (°C)
+        humidity = packet.humidity;         // Averaged humidity (%)
+        comfortScore = packet.comfortScore; // Pre-calculated comfort score (0-100)
+
+        // Map motion events to estimated occupancy
+        // Motion count = events in last 15 minutes
+        if (packet.motionCount == 0)
+        {
+            currentOccupancy = 0; // Room empty
+        }
+        else if (packet.motionCount <= 5)
+        {
+            currentOccupancy = random(1, 8); // Low activity: 1-7 people
+        }
+        else if (packet.motionCount <= 15)
+        {
+            currentOccupancy = random(8, 16); // Medium activity: 8-15 people
+        }
+        else
+        {
+            currentOccupancy = random(16, 21); // High activity: 16-20 people
+        }
+
         lastPacketTime = millis();
-
         comfortLevel = ComfortCalculator::getComfortLevel(comfortScore);
 
-        Serial.printf("  Occupancy: %d, Comfort: %d, Temp: %.1f°C\n",
-                      currentOccupancy, comfortScore, temperature);
+        // Detailed logging
+        Serial.printf("  Node ID: %d (Weather Station)\n", packet.nodeId);
+        Serial.printf("  Temperature: %.1f°C (30-sec avg)\n", temperature);
+        Serial.printf("  Humidity: %.1f%% (30-sec avg)\n", humidity);
+        Serial.printf("  Noise Level: %d (30-sec avg)\n", packet.noiseLevel);
+        Serial.printf("  Motion Events: %d (15-min window)\n", packet.motionCount);
+        Serial.printf("  Comfort Score: %d (%s)\n", comfortScore, comfortLevel.c_str());
+        Serial.printf("  Fan Status: %s\n", packet.fanStatus ? "ON" : "OFF");
+        Serial.printf("  Estimated Occupancy: %d/%d\n", currentOccupancy, MAX_OCCUPANCY);
+        Serial.printf("  Packet Timestamp: %lu ms\n", packet.timestamp);
+        Serial.println("═══════════════════════════════════════\n");
 
         // Update display if not showing password
-        if (!passwordVisible)
+        if (!passwordVisible && displayRenderer)
         {
+            Serial.println("  → Updating display with new data...");
             updateDisplay();
         }
     }
