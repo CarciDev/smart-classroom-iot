@@ -9,7 +9,7 @@
 // --- HARDWARE CONFIGURATION (TTGO LoRa32 v1.6.1) ---
 #define LORA_CS 18
 #define LORA_DIO0 26
-#define LORA_DIO1 33 // Critical for Downlink/Join
+#define LORA_DIO1 33
 
 // Fix LORA_RST redefinition warning cleanly
 #ifdef LORA_RST
@@ -17,7 +17,7 @@
 #endif
 #define LORA_RST 23
 
-// --- TTN KEYS (VERIFIED: ...9D / ...C2B) ---
+// --- TTN KEYS (DEVICE ...9D) ---
 // JoinEUI (AppEUI) - All zeros
 #define TTN_JOIN_EUI 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
 
@@ -48,6 +48,7 @@ public:
     // Authentication (LoRaWAN)
     void requestAuth(String username, String password);
     int getAuthStatus(); // 0=Pending, 1=Success, 2=Failed
+    int getAuthRole();   // 0=None, 1=Student, 2=Admin
     bool isReady() { return loraReady; }
 
 private:
@@ -59,17 +60,18 @@ private:
     bool loraReady;
     bool authPending;
     int authResult;
+    int authRole;  // Store the role from downlink: 0=None, 1=Student, 2=Admin
 
     String pendingUser;
     String pendingPass;
 
     void setupP2P();
 
-    // Keys stored as members for RadioLib
+    // Keys stored as members
     uint64_t joinEUI;
     uint64_t devEUI;
     uint8_t appKey[16] = {TTN_APP_KEY};
-    uint8_t nwkKey[16] = {TTN_APP_KEY}; // NwkKey = AppKey for v1.0.3
+    uint8_t nwkKey[16] = {TTN_APP_KEY};
 };
 
 #endif

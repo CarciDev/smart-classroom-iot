@@ -193,13 +193,14 @@ void WebServerManager::handleAuthCheck()
     }
     else if (status == 1)
     {
-        // SUCCESS! Grant cookie.
-        bool isAdmin = (pendingLoginUser == "admin"); // Should be based on LoRa reply ideally
+        // SUCCESS! Grant cookie based on role from LoRa downlink
+        int role = parent->getLoRa()->getAuthRole();
+        bool isAdmin = (role == 2); // 2=Admin, 1=Student, 0=None
         auth.setAuthCookie(server, isAdmin);
 
         server->sendHeader("Location", "/");
         server->send(302, "text/plain", "");
-        Serial.println("✓ Remote Auth Successful!");
+        Serial.printf("✓ Remote Auth Successful! Role: %s\n", isAdmin ? "Admin" : "Student");
     }
     else
     {

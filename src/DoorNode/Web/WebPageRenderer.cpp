@@ -120,7 +120,7 @@ String WebPageRenderer::renderLoginPage(bool failed)
 
     if (failed)
     {
-        html += "<div class='error'>❌ Invalid username or password</div>";
+        html += "<div class='error'>❌ Invalid User ID or password</div>";
     }
 
     html += getLoginForm(failed);
@@ -134,8 +134,8 @@ String WebPageRenderer::getLoginForm(bool failed)
 {
     return "<form method='POST' action='/login'>"
            "<div class='form-group'>"
-           "<label>Username</label>"
-           "<input type='text' name='username' required autofocus>"
+           "<label>User ID</label>"
+           "<input type='text' name='username' required autofocus placeholder='e.g., 40247907'>"
            "</div>"
            "<div class='form-group'>"
            "<label>Password</label>"
