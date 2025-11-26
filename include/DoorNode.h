@@ -73,6 +73,8 @@ public:
     bool deleteAllFingerprints();
     String listFingerprints();
 
+    LoRaComm *getLoRa() { return loraComm; }
+
 private:
     // Hardware modules
     HardwareManager *hardware;

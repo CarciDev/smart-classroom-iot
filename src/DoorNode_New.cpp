@@ -190,22 +190,32 @@ void DoorNode::update()
 {
     unsigned long now = millis();
 
-    // Handle web server requests (always responsive)
+    // 1. Update LoRa State Machine
+    // This handles the switching between Weather Station listening and TTN Auth
+    if (loraComm)
+    {
+        loraComm->update();
+    }
+
+    // 2. Handle Web Server Requests
+    // We check if the object exists; it handles connection status internally
     if (webServer)
     {
         webServer->handleClient();
     }
 
-    // Check for fingerprint authentication (will be blocked during password display)
+    // 3. Check for Fingerprint Authentication
+    // (Blocked while password is visible to prevent interruptions)
     if (fingerAuth)
     {
         fingerAuth->checkFingerprint(passwordVisible);
     }
 
-    // Check password timeout
+    // 4. Check Password Timeout
     checkPasswordTimeout();
 
-    // Check if schedule changed (next class update) - update display
+    // 5. Update Schedule Display
+    // If schedule changes (e.g. new class starts), refresh the screen
     static char lastNextClass[64] = "";
     if (scheduler && !passwordVisible && displayRenderer)
     {
@@ -219,10 +229,10 @@ void DoorNode::update()
         }
     }
 
-    // Check LoRa messages (check frequently)
+    // 6. Check LoRa Messages (Weather Station Data)
     checkLoRaMessages();
 
-    // Periodic maintenance
+    // 7. Periodic Maintenance (Keep alive check)
     if (now - lastLoRaCheck >= LORA_CHECK_INTERVAL)
     {
         lastLoRaCheck = now;
@@ -234,7 +244,7 @@ void DoorNode::update()
         }
     }
 
-    // Update LED status
+    // 8. Update LED Status (Nano)
     if (stateManager && nanoAvailable)
     {
         currentRoomState = stateManager->determineRoomState(

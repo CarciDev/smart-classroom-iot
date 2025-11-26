@@ -1,33 +1,37 @@
-/**
- * LoRaComm.h
- *
- * LoRa communication handler (stub for future implementation)
- */
-
 #ifndef LORA_COMM_H
 #define LORA_COMM_H
 
 #include <Arduino.h>
 #include "../Utils/PacketValidator.h"
 #include "../../../include/CommonTypes.h"
-
-#ifdef ENABLE_LORA
 #include <RadioLib.h>
-#endif
 
-// LoRa Pin Definitions (TTGO LoRa32 v1.6.1)
+// --- HARDWARE CONFIGURATION (TTGO LoRa32 v1.6.1) ---
 #define LORA_CS 18
 #define LORA_DIO0 26
-#define LORA_RST 23 // LORA_RST on TTGO board
-#define LORA_DIO1 33
+#define LORA_DIO1 33 // Critical for Downlink/Join
 
-// LoRa Configuration (must match WeatherStation)
-#define LORA_FREQUENCY 915.0 // MHz (US frequency)
-#define LORA_BANDWIDTH 125.0
-#define LORA_SPREADING_FACTOR 9
-#define LORA_CODING_RATE 7
-#define LORA_SYNC_WORD 0x12
-#define LORA_TX_POWER 17 // dBm
+// Fix LORA_RST redefinition warning cleanly
+#ifdef LORA_RST
+#undef LORA_RST
+#endif
+#define LORA_RST 23
+
+// --- TTN KEYS (VERIFIED: ...9D / ...C2B) ---
+// JoinEUI (AppEUI) - All zeros
+#define TTN_JOIN_EUI 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+
+// DevEUI: 70B3D57ED007459D
+#define TTN_DEV_EUI 0x70, 0xB3, 0xD5, 0x7E, 0xD0, 0x07, 0x45, 0x9D
+
+// AppKey: 0660D27005FA2A215A4A5E457AA02C2B
+#define TTN_APP_KEY 0x06, 0x60, 0xD2, 0x70, 0x05, 0xFA, 0x2A, 0x21, 0x5A, 0x4A, 0x5E, 0x45, 0x7A, 0xA0, 0x2C, 0x2B
+
+enum RadioMode
+{
+    MODE_WEATHER_P2P, // Listening for weather station
+    MODE_LORAWAN      // Sending to TTN
+};
 
 class LoRaComm
 {
@@ -35,30 +39,37 @@ public:
     LoRaComm();
     ~LoRaComm();
 
-    // Initialize LoRa radio
     bool begin();
+    void update();
 
-    // Check for incoming messages (non-blocking)
+    // Weather Station (P2P)
     bool checkMessages(WeatherPacket &packet);
 
-    // Send packet (currently unused - one-way communication)
-    bool sendPacket(const WeatherPacket &packet);
-
-    // Check if LoRa is initialized and working
-    bool isReady() const { return loraReady; }
-
-    // Interrupt flag (set by ISR)
-    static volatile bool packetReceived;
+    // Authentication (LoRaWAN)
+    void requestAuth(String username, String password);
+    int getAuthStatus(); // 0=Pending, 1=Success, 2=Failed
+    bool isReady() { return loraReady; }
 
 private:
-#ifdef ENABLE_LORA
     SX1276 *radio;
     Module *loraModule;
-#endif
+    LoRaWANNode *node;
+
+    RadioMode currentMode;
     bool loraReady;
-    unsigned long lastReceiveAttempt;
-    uint32_t packetCount;
-    uint32_t errorCount;
+    bool authPending;
+    int authResult;
+
+    String pendingUser;
+    String pendingPass;
+
+    void setupP2P();
+
+    // Keys stored as members for RadioLib
+    uint64_t joinEUI;
+    uint64_t devEUI;
+    uint8_t appKey[16] = {TTN_APP_KEY};
+    uint8_t nwkKey[16] = {TTN_APP_KEY}; // NwkKey = AppKey for v1.0.3
 };
 
-#endif // LORA_COMM_H
+#endif

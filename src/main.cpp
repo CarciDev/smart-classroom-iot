@@ -1,153 +1,96 @@
 /**
- * Test Arduino Nano RTC/RGB Controller Communication
- *
- * This tests the serial connection between TTGO and Arduino Nano
- *
- * Wiring:
- * TTGO          Arduino Nano
- * GPIO 21 (RX)  → TX (Pin 1)
- * GPIO 22 (TX)  → RX (Pin 0)
- * GND           → GND
- *
- * Uses the old RTC pins (21/22) which are now free!
- *
- * Test sequence:
- * 1. Ping Nano
- * 2. Get current time
- * 3. Test RGB colors (Red, Green, Blue, Purple, Cyan, Yellow, White)
- * 4. Test buzzer with melody
- * 5. Repeat every 5 seconds
+ * TTGO LoRa32 - GOLDEN MASTER TEST
+ * * FIX: Added Sub-Band 2 (Required for TTN US915)
  */
 
 #include <Arduino.h>
-#include "NanoController.h"
+#include <RadioLib.h>
+#include <SPI.h>
 
-// Serial1 for Nano communication on GPIO 21/22
-HardwareSerial NanoSerial(1);
-NanoController nano(&NanoSerial);
+// ================= CONFIGURATION =================
+uint64_t joinEUI = 0x0000000000000000;
+uint64_t devEUI = 0x70B3D57ED0074284;
+// Use your LATEST generated key (49C3...)
+uint8_t appKey[] = {0x49, 0xC3, 0xE3, 0x46, 0x3E, 0x54, 0x9E, 0xA5, 0xB6, 0xCC, 0x2E, 0x8C, 0x3E, 0xE8, 0x84, 0x74};
+uint8_t nwkKey[] = {0x49, 0xC3, 0xE3, 0x46, 0x3E, 0x54, 0x9E, 0xA5, 0xB6, 0xCC, 0x2E, 0x8C, 0x3E, 0xE8, 0x84, 0x74};
+
+// Pins for TTGO v1.6.1
+#define LORA_CS 18
+#define LORA_DIO0 26
+#define LORA_RST 23
+#define LORA_DIO1 33
+
+SX1276 radio = new Module(LORA_CS, LORA_DIO0, LORA_RST, LORA_DIO1);
+
+// CRITICAL FIX: The '2' selects Channels 8-15 (TTN Standard)
+LoRaWANNode node(&radio, &US915, 2);
 
 void setup()
 {
-    // USB Serial for debugging
     Serial.begin(115200);
-    delay(2000);
+    delay(3000);
 
-    Serial.println("\n╔═══════════════════════════════════════╗");
-    Serial.println("║   Arduino Nano Communication Test    ║");
-    Serial.println("║   TTGO LoRa32 Door Node              ║");
-    Serial.println("╚═══════════════════════════════════════╝\n");
+    Serial.println("\n╔══════════════════════════════════╗");
+    Serial.println("║      TTN CONNECTION TEST         ║");
+    Serial.println("╚══════════════════════════════════╝");
 
-    Serial.println("Connecting to Arduino Nano...");
-    Serial.println("Wiring:");
-    Serial.println("  TTGO GPIO 21 (RX) → Nano TX (Pin 1)");
-    Serial.println("  TTGO GPIO 22 (TX) → Nano RX (Pin 0)");
-    Serial.println("  GND → GND");
-    Serial.println();
-
-    // Initialize Nano communication (UART1: RX=21, TX=22)
-    if (nano.begin(9600, 21, 22))
+    // 1. Init Radio
+    Serial.print("[Radio] Initializing... ");
+    int state = radio.begin();
+    if (state == RADIOLIB_ERR_NONE)
     {
-        Serial.println("✓ Arduino Nano connected!");
+        Serial.println("Success!");
     }
     else
     {
-        Serial.println("✗ Arduino Nano not responding!");
-        Serial.println("  Check wiring and ensure Nano is running");
-        Serial.println("  Nano should be powered separately (not from TTGO)");
+        Serial.printf("Failed! Code: %d\n", state);
+        while (true)
+            ;
     }
 
-    Serial.println("\n═══════════════════════════════════════");
-    Serial.println("Starting test sequence...");
-    Serial.println("═══════════════════════════════════════\n");
+    // 2. Setup Keys
+    Serial.print("[LoRaWAN] Loading keys... ");
+    node.beginOTAA(joinEUI, devEUI, nwkKey, appKey);
+    Serial.println("Done.");
+
+    // 3. Force Join Now
+    Serial.println("[LoRaWAN] ⏳ Sending Join Request (activateOTAA)...");
+
+    // This blocks until success or timeout
+    state = node.activateOTAA();
+
+    if (state == RADIOLIB_ERR_NONE)
+    {
+        Serial.println("\n🎉 [LoRaWAN] JOIN SUCCESSFUL!");
+    }
+    else
+    {
+        Serial.printf("\n❌ [LoRaWAN] Join FAILED. Error Code: %d\n", state);
+    }
 }
 
 void loop()
 {
-    static unsigned long lastTest = 0;
-
-    if (millis() - lastTest > 5000)
+    static unsigned long lastTx = 0;
+    if (millis() - lastTx > 15000)
     {
-        lastTest = millis();
+        lastTx = millis();
 
-        // Test 1: Ping
-        Serial.println("→ Testing PING...");
-        if (nano.ping())
-        {
-            Serial.println("  ✓ PONG received");
+        // If not joined, retry
+        if (!node.isActivated())
+        { // Changed from isJoined to isActivated for newer lib
+            Serial.println("[LoRaWAN] Not joined. Retrying...");
+            node.activateOTAA();
+            return;
         }
+
+        Serial.print("\n[LoRaWAN] Sending Uplink... ");
+        uint8_t payload[] = {'H', 'i'};
+        int state = node.sendReceive(payload, sizeof(payload));
+
+        if (state == RADIOLIB_ERR_NONE)
+            Serial.println("✅ Sent!");
         else
-        {
-            Serial.println("  ✗ No response");
-        }
-
-        // Test 2: Get time
-        Serial.println("\n→ Getting time from RTC...");
-        char timeStr[32];
-        if (nano.getTime(timeStr, sizeof(timeStr)))
-        {
-            Serial.print("  ✓ Time: ");
-            Serial.println(timeStr);
-        }
-        else
-        {
-            Serial.println("  ✗ Failed to get time");
-        }
-
-        // Test 3: RGB colors
-        Serial.println("\n→ Testing RGB LED colors...");
-
-        Serial.println("  Red");
-        nano.setRGB(255, 0, 0);
-        delay(1000);
-
-        Serial.println("  Green");
-        nano.setRGB(0, 255, 0);
-        delay(1000);
-
-        Serial.println("  Blue");
-        nano.setRGB(0, 0, 255);
-        delay(1000);
-
-        Serial.println("  Purple");
-        nano.setRGB(128, 0, 128);
-        delay(1000);
-
-        Serial.println("  Cyan");
-        nano.setRGB(0, 255, 255);
-        delay(1000);
-
-        Serial.println("  Yellow");
-        nano.setRGB(255, 255, 0);
-        delay(1000);
-
-        Serial.println("  White");
-        nano.setRGB(255, 255, 255);
-        delay(1000);
-
-        Serial.println("  Off");
-        nano.setRGB(0, 0, 0);
-        delay(500);
-
-        // Test 4: Buzzer
-        Serial.println("\n→ Testing Buzzer...");
-
-        Serial.println("  Beep 1000Hz");
-        nano.playBuzzer(1000, 300);
-        delay(500);
-
-        Serial.println("  Beep 2000Hz");
-        nano.playBuzzer(2000, 300);
-        delay(500);
-
-        Serial.println("  Success melody");
-        nano.playBuzzer(523, 200); // C
-        delay(250);
-        nano.playBuzzer(659, 200); // E
-        delay(250);
-        nano.playBuzzer(784, 400); // G
-        delay(500);
-
-        Serial.println("\n✓ Test cycle complete!");
-        Serial.println("═══════════════════════════════════════\n");
+            Serial.printf("❌ Error: %d\n", state);
     }
 }

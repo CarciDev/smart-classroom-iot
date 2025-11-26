@@ -1,9 +1,3 @@
-/**
- * WebServerManager.h
- *
- * WiFi and web server management
- */
-
 #ifndef WEB_SERVER_MANAGER_H
 #define WEB_SERVER_MANAGER_H
 
@@ -15,12 +9,11 @@
 #include "../Display/StatusDisplay.h"
 #include "../Schedule/StateManager.h"
 
-// WiFi Configuration - Station Mode Only
-#define WIFI_STATION_SSID "phone"        // Change to your WiFi network
-#define WIFI_STATION_PASSWORD "carci707" // Change to your WiFi password
+// WiFi Configuration
+#define WIFI_STATION_SSID "phone"
+#define WIFI_STATION_PASSWORD "carci707"
 #define WEB_SERVER_PORT 80
 
-// Forward declaration for DoorNode (circular dependency resolution)
 class DoorNode;
 
 class WebServerManager
@@ -29,22 +22,11 @@ public:
     WebServerManager(DoorNode *parent);
     ~WebServerManager();
 
-    // Initialize WiFi and web server
     bool begin();
-
-    // Handle client requests (call in loop)
     void handleClient();
-
-    // Get server URL
     String getServerURL() const { return webServerURL; }
-
-    // Check if WiFi is connected
     bool isConnected() const { return wifiConnected; }
-
-    // Get auth middleware
     AuthMiddleware *getAuth() { return &auth; }
-
-    // Check if user is authenticated
     bool isAuthenticated() { return auth.checkAuthentication(server); }
     bool isUserAdmin() { return auth.isAdmin(server); }
 
@@ -55,13 +37,17 @@ private:
     bool wifiConnected;
     String webServerURL;
 
-    // WiFi initialization
+    // Track the user currently trying to log in
+    String pendingLoginUser;
+    unsigned long loginStartTime;
+
     bool initWiFi();
     void initWebServer();
 
-    // Route handlers (delegates to parent DoorNode methods)
+    // Routes
     void handleRoot();
     void handleLogin();
+    void handleAuthCheck(); // <--- NEW: Checks LoRa status
     void handleToggle();
     void handleEnroll();
     void handleDelete();
@@ -70,8 +56,7 @@ private:
     void handleLogout();
     void handleNotFound();
 
-    // Helper to get room data from parent
     bool getRoomData(RoomData &data, RoomState &state);
 };
 
-#endif // WEB_SERVER_MANAGER_H
+#endif
