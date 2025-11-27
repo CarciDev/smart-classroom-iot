@@ -5,16 +5,118 @@
  */
 
 #include "ScheduleManager.h"
+#include <HTTPClient.h>
+#include <ArduinoJson.h>
+#include <WiFi.h>
 
 ScheduleManager::ScheduleManager(NanoController *nano)
-    : nano(nano), scheduleCount(0)
+    : nano(nano), scheduleCount(0), lastFetchTime(0)
 {
 }
 
 bool ScheduleManager::loadSchedule(const char *filename)
 {
-    // Mock schedule for testing (in production, load from SPIFFS/LittleFS)
-    Serial.println("\n=== Loading Class Schedule ===");
+    Serial.println("\n=== Loading Class Schedule from Firebase ===");
+
+    // Fetch schedule from Firebase if WiFi is connected
+    if (WiFi.status() == WL_CONNECTED)
+    {
+        if (fetchScheduleFromFirebase())
+        {
+            Serial.printf("✓ Loaded %d schedule entries from Firebase\n", scheduleCount);
+            lastFetchTime = millis();
+            return true;
+        }
+        else
+        {
+            Serial.println("⚠ Failed to fetch from Firebase, using fallback schedule");
+        }
+    }
+    else
+    {
+        Serial.println("⚠ WiFi not connected, using fallback schedule");
+    }
+
+    // Fallback to mock schedule if Firebase fetch fails
+    loadFallbackSchedule();
+    return true;
+}
+
+bool ScheduleManager::fetchScheduleFromFirebase()
+{
+    HTTPClient http;
+    const char *firebaseURL = "https://us-central1-smartdoor-system.cloudfunctions.net/getSchedule";
+
+    http.begin(firebaseURL);
+    http.setTimeout(5000); // 5 second timeout
+
+    int httpCode = http.GET();
+
+    if (httpCode == HTTP_CODE_OK)
+    {
+        String payload = http.getString();
+        http.end();
+
+        // Parse JSON response
+        DynamicJsonDocument doc(4096); // Allocate enough space for schedule
+        DeserializationError error = deserializeJson(doc, payload);
+
+        if (error)
+        {
+            Serial.print("❌ JSON parse error: ");
+            Serial.println(error.c_str());
+            return false;
+        }
+
+        // Check if schedule exists
+        if (!doc.containsKey("schedule") || !doc["schedule"].containsKey("entries"))
+        {
+            Serial.println("⚠ No schedule found in Firebase");
+            scheduleCount = 0;
+            return true; // Not an error, just no schedule
+        }
+
+        JsonArray entries = doc["schedule"]["entries"].as<JsonArray>();
+        scheduleCount = 0;
+
+        for (JsonObject entry : entries)
+        {
+            if (scheduleCount >= MAX_SCHEDULE_ENTRIES)
+            {
+                Serial.println("⚠ Schedule exceeds MAX_SCHEDULE_ENTRIES");
+                break;
+            }
+
+            schedule[scheduleCount].dayOfWeek = entry["dayOfWeek"] | 0;
+            schedule[scheduleCount].hour = entry["hour"] | 0;
+            schedule[scheduleCount].minute = entry["minute"] | 0;
+            schedule[scheduleCount].duration = entry["duration"] | 0;
+
+            const char *courseName = entry["courseName"] | "Unknown Course";
+            const char *instructor = entry["instructor"] | "Unknown Instructor";
+
+            strncpy(schedule[scheduleCount].courseName, courseName, 31);
+            schedule[scheduleCount].courseName[31] = '\0';
+
+            strncpy(schedule[scheduleCount].instructor, instructor, 31);
+            schedule[scheduleCount].instructor[31] = '\0';
+
+            scheduleCount++;
+        }
+
+        return true;
+    }
+    else
+    {
+        Serial.printf("❌ HTTP error: %d\n", httpCode);
+        http.end();
+        return false;
+    }
+}
+
+void ScheduleManager::loadFallbackSchedule()
+{
+    Serial.println("  Loading fallback schedule...");
 
     scheduleCount = 3;
 
@@ -42,8 +144,17 @@ bool ScheduleManager::loadSchedule(const char *filename)
     strcpy(schedule[2].courseName, "COMP 353 - Databases");
     strcpy(schedule[2].instructor, "Dr. Lee");
 
-    Serial.println("  ⚠ Using mock schedule (file loading not implemented)");
-    return true;
+    Serial.println("  ✓ Fallback schedule loaded");
+}
+
+void ScheduleManager::refreshSchedule()
+{
+    // Refresh schedule every 5 minutes
+    if (millis() - lastFetchTime > 300000)
+    {
+        Serial.println("🔄 Refreshing schedule from Firebase...");
+        loadSchedule(nullptr);
+    }
 }
 
 void ScheduleManager::getNextClass(char *buffer, size_t bufferSize)

@@ -36,7 +36,7 @@ String WebPageRenderer::getStylesheet()
 {
     return "<style>"
            "body{font-family:Arial,sans-serif;margin:0;padding:20px;background:#f0f0f0;}"
-           ".container{max-width:800px;margin:auto;background:white;padding:30px;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,0.1);}"
+           ".container{max-width:800px;margin:auto;background:white;padding:30px;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,0.1);position:relative;}"
            "h1{color:#333;text-align:center;margin-bottom:10px;}"
            "h2{color:#666;text-align:center;margin-top:0;font-weight:normal;}"
            "h3{color:#2196F3;border-bottom:2px solid #2196F3;padding-bottom:5px;margin-top:30px;}"
@@ -46,6 +46,20 @@ String WebPageRenderer::getStylesheet()
            ".warning{background:#FF9800;color:white;}"
            ".alert{background:#F44336;color:white;}"
            ".no-signal{background:#757575;color:white;}"
+           ".availability-badge{position:absolute;top:20px;right:20px;width:120px;height:120px;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,0.15);}"
+           ".availability-badge.available{background:linear-gradient(135deg,#4CAF50 0%,#81C784 100%);}"
+           ".availability-badge.in-session{background:linear-gradient(135deg,#9C27B0 0%,#BA68C8 100%);}"
+           ".availability-badge.warning{background:linear-gradient(135deg,#FF9800 0%,#FFB74D 100%);}"
+           ".availability-badge.alert{background:linear-gradient(135deg,#F44336 0%,#E57373 100%);}"
+           ".availability-badge.no-signal{background:linear-gradient(135deg,#757575 0%,#BDBDBD 100%);}"
+           ".availability-badge-icon{font-size:48px;}"
+           ".availability-badge-text{color:white;font-weight:bold;font-size:13px;margin-top:5px;text-align:center;}"
+           ".schedule-timeslot{display:flex;align-items:stretch;margin:10px 0;border-radius:5px;overflow:hidden;box-shadow:0 2px 4px rgba(0,0,0,0.1);}"
+           ".schedule-time{background:#2196F3;color:white;padding:10px 15px;min-width:140px;display:flex;flex-direction:column;justify-content:center;font-weight:bold;}"
+           ".schedule-details{flex:1;background:#f9f9f9;padding:10px 15px;border-left:3px solid #2196F3;}"
+           ".schedule-course{font-weight:bold;color:#333;margin-bottom:3px;}"
+           ".schedule-instructor{color:#666;font-size:0.9em;}"
+           ".no-schedule{color:#999;font-style:italic;padding:15px;text-align:center;background:#f9f9f9;border-radius:5px;}"
            ".info{background:#E3F2FD;padding:15px;border-radius:5px;margin:15px 0;}"
            ".info p{margin:8px 0;}"
            ".info strong{color:#1976D2;}"
@@ -98,6 +112,51 @@ String WebPageRenderer::getStylesheet()
            "tr:hover{background:#f5f5f5;}"
            ".hidden{display:none;}"
            "</style>";
+}
+
+String WebPageRenderer::getAvailabilityBadge(RoomState state)
+{
+    String badgeClass, badgeIcon, badgeText;
+
+    switch (state)
+    {
+    case STATE_AVAILABLE:
+        badgeClass = "available";
+        badgeIcon = "✓";
+        badgeText = "Available";
+        break;
+    case STATE_IN_SESSION:
+        badgeClass = "in-session";
+        badgeIcon = "📚";
+        badgeText = "In Session";
+        break;
+    case STATE_WARNING:
+        badgeClass = "warning";
+        badgeIcon = "⚠";
+        badgeText = "Warning";
+        break;
+    case STATE_ALERT:
+        badgeClass = "alert";
+        badgeIcon = "🚨";
+        badgeText = "Alert";
+        break;
+    case STATE_NO_SIGNAL:
+        badgeClass = "no-signal";
+        badgeIcon = "⚫";
+        badgeText = "No Signal";
+        break;
+    default:
+        badgeClass = "no-signal";
+        badgeIcon = "?";
+        badgeText = "Unknown";
+    }
+
+    String html = "<div class='availability-badge " + badgeClass + "'>";
+    html += "<div class='availability-badge-icon'>" + badgeIcon + "</div>";
+    html += "<div class='availability-badge-text'>" + badgeText + "</div>";
+    html += "</div>";
+
+    return html;
 }
 
 String WebPageRenderer::getRoomStatusBadge(RoomState state)
@@ -199,6 +258,65 @@ void WebPageRenderer::sendHomePage(WebServer *server, const RoomData &data, Room
     chunk = getRoomInfoSection(data);
     server->sendContent(chunk);
 
+    // Schedule section
+    chunk = "<h3>📅 Class Schedule</h3>";
+    chunk += "<div id='schedule-display' class='info'>";
+    chunk += "<p style='text-align:center;color:#999;'>Loading schedule...</p>";
+    chunk += "</div>";
+    chunk += "<script>";
+    chunk += "const API_BASE='https://us-central1-smartdoor-system.cloudfunctions.net';";
+    chunk += "const dayNames=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];";
+    chunk += "async function loadPageSchedule(){";
+    chunk += "const scheduleDiv=document.getElementById('schedule-display');";
+    chunk += "try{";
+    chunk += "const res=await fetch(API_BASE+'/getSchedule');";
+    chunk += "if(!res.ok)throw new Error('HTTP '+res.status);";
+    chunk += "const data=await res.json();";
+    chunk += "if(!data.schedule||!data.schedule.entries||data.schedule.entries.length===0){";
+    chunk += "scheduleDiv.innerHTML='<div class=\"no-schedule\">No classes scheduled</div>';";
+    chunk += "return;";
+    chunk += "}";
+    chunk += "const entries=data.schedule.entries;";
+    chunk += "entries.sort((a,b)=>a.dayOfWeek-b.dayOfWeek||a.hour-b.hour||a.minute-b.minute);";
+    chunk += "const now=new Date();";
+    chunk += "const currentDay=(now.getDay()+6)%7+1;";
+    chunk += "const currentMinutes=now.getHours()*60+now.getMinutes();";
+    chunk += "let html='';";
+    chunk += "let currentDayName='';";
+    chunk += "entries.forEach(entry=>{";
+    chunk += "const dayName=dayNames[entry.dayOfWeek%7];";
+    chunk += "if(dayName!==currentDayName){";
+    chunk += "currentDayName=dayName;";
+    chunk += "html+=`<h4 style=\"margin:15px 0 10px 0;color:#2196F3;font-size:1.1em;\">${dayName}</h4>`;";
+    chunk += "}";
+    chunk += "const endHour=Math.floor((entry.hour*60+entry.minute+entry.duration)/60);";
+    chunk += "const endMin=(entry.hour*60+entry.minute+entry.duration)%60;";
+    chunk += "const classStart=entry.hour*60+entry.minute;";
+    chunk += "const classEnd=classStart+entry.duration;";
+    chunk += "const isNow=entry.dayOfWeek===currentDay&&currentMinutes>=classStart&&currentMinutes<classEnd;";
+    chunk += "const borderColor=isNow?'#9C27B0':'#2196F3';";
+    chunk += "const bgColor=isNow?'#F3E5F5':'#f9f9f9';";
+    chunk += "html+=`<div class=\"schedule-timeslot\" style=\"${isNow?'box-shadow:0 4px 8px rgba(156,39,176,0.3);':''}\">`;";
+    chunk += "html+=`<div class=\"schedule-time\" style=\"background:${borderColor};\">`;";
+    chunk += "html+=`<div>${String(entry.hour).padStart(2,'0')}:${String(entry.minute).padStart(2,'0')}</div>`;";
+    chunk += "html+=`<div style=\"font-size:0.8em;opacity:0.9;\">to</div>`;";
+    chunk += "html+=`<div>${String(endHour).padStart(2,'0')}:${String(endMin).padStart(2,'0')}</div>`;";
+    chunk += "html+=`</div>`;";
+    chunk += "html+=`<div class=\"schedule-details\" style=\"border-color:${borderColor};background:${bgColor};\">`;";
+    chunk += "html+=`<div class=\"schedule-course\">${entry.courseName}${isNow?' <span style=\"color:#9C27B0;font-size:0.9em;\">● NOW</span>':''}</div>`;";
+    chunk += "html+=`<div class=\"schedule-instructor\">${entry.instructor}</div>`;";
+    chunk += "html+=`<div style=\"font-size:0.85em;color:#999;margin-top:3px;\">${entry.duration} minutes</div>`;";
+    chunk += "html+=`</div></div>`;";
+    chunk += "});";
+    chunk += "scheduleDiv.innerHTML=html;";
+    chunk += "}catch(e){";
+    chunk += "console.error('Load schedule error:',e);";
+    chunk += "scheduleDiv.innerHTML='<div class=\"no-schedule\">Unable to load schedule</div>';";
+    chunk += "}}";
+    chunk += "loadPageSchedule();";
+    chunk += "</script>";
+    server->sendContent(chunk);
+
     // User controls (Password toggle) - Available to ALL authenticated users
     chunk = getUserControlsSection(data.passwordVisible, isAdmin);
     server->sendContent(chunk);
@@ -227,11 +345,18 @@ String WebPageRenderer::getRoomInfoSection(const RoomData &data)
     String html = "<h3>📊 Room Information</h3>";
     html += "<div class='info'>";
     html += "<p><strong>Occupancy:</strong> " + String(data.currentOccupancy) + "/" + String(data.maxOccupancy) + " people</p>";
-    html += "<p><strong>Comfort Score:</strong> " + String(data.comfortScore) + "% (" + String(data.comfortLevel) + ")</p>";
-    html += "<p><strong>Temperature:</strong> " + String(data.temperature, 1) + "°C</p>";
+
+    // Fix potential encoding issues by using plain text for comfort level
+    String comfortText = "";
+    if (data.comfortScore >= 80) comfortText = "Excellent";
+    else if (data.comfortScore >= 60) comfortText = "Good";
+    else if (data.comfortScore >= 40) comfortText = "Fair";
+    else if (data.comfortScore >= 20) comfortText = "Poor";
+    else comfortText = "Very Poor";
+
+    html += "<p><strong>Comfort Score:</strong> " + String(data.comfortScore) + "% (" + comfortText + ")</p>";
+    html += "<p><strong>Temperature:</strong> " + String(data.temperature, 1) + "&deg;C</p>";
     html += "<p><strong>Humidity:</strong> " + String(data.humidity, 1) + "%</p>";
-    html += "<p><strong>Next Class:</strong> " + String(data.nextClass) + "</p>";
-    html += "<p><strong>Door:</strong> " + String(data.doorOpen ? "🔓 OPEN" : "🔒 CLOSED") + "</p>";
 
     if (data.dataAge > 0)
     {
@@ -377,6 +502,7 @@ String WebPageRenderer::renderAdminDashboard()
 
     html += "<div style='display:flex;gap:10px;margin:20px 0;'>";
     html += "<button onclick='showSection(\"firebase\")' class='btn-primary' style='flex:1;'>Firebase Users</button>";
+    html += "<button onclick='showSection(\"schedule\")' class='btn-primary' style='flex:1;background:linear-gradient(135deg,#f093fb 0%,#f5576c 100%);'>Class Schedule</button>";
     html += "<button onclick='showSection(\"fingerprint\")' class='btn-enroll' style='flex:1;'>Fingerprint Local DB</button>";
     html += "</div>";
 
@@ -386,6 +512,23 @@ String WebPageRenderer::renderAdminDashboard()
     html += "<button onclick='loadUsers()' class='btn-primary'>🔄 Load All Users</button>";
     html += "<button onclick='showAddUserModal()' class='btn-enroll'>➕ Add New User</button>";
     html += "<div id='users-list' style='margin-top:20px;'></div>";
+    html += "</div>";
+
+    // Schedule Section
+    html += "<div id='schedule-section' class='hidden'>";
+    html += "<h3>📅 Class Schedule Management</h3>";
+    html += "<div class='info'>";
+    html += "<p><strong>Current Schedule</strong></p>";
+    html += "<div id='current-schedule'>Loading...</div>";
+    html += "</div>";
+    html += "<button onclick='loadSchedule()' class='btn-primary'>🔄 Reload Schedule</button>";
+    html += "<button onclick='showScheduleEditor()' class='btn-primary' style='background:linear-gradient(135deg,#f093fb 0%,#f5576c 100%);'>✏️ Edit Schedule (JSON)</button>";
+    html += "<div style='margin-top:20px;'>";
+    html += "<h4>Schedule Format Reference</h4>";
+    html += "<pre style='background:#f5f5f5;padding:15px;border-radius:5px;overflow-x:auto;font-size:12px;'>";
+    html += "[\n  {\n    \"dayOfWeek\": 1,    // 1=Mon, 2=Tue, ..., 7=Sun\n    \"hour\": 9,          // 0-23\n    \"minute\": 0,        // 0-59\n    \"duration\": 90,     // minutes (max 480)\n    \"courseName\": \"SOEN 422 - Embedded Systems\",  // max 31 chars\n    \"instructor\": \"Dr. Smith\"                      // max 31 chars\n  }\n]";
+    html += "</pre>";
+    html += "</div>";
     html += "</div>";
 
     // Fingerprint Section
@@ -463,6 +606,22 @@ String WebPageRenderer::renderAdminDashboard()
     html += "</div>";
     html += "</div>";
 
+    // Schedule Editor Modal
+    html += "<div id='scheduleEditorModal' class='modal'>";
+    html += "<div class='modal-content' style='max-width:700px;'>";
+    html += "<span class='close' onclick='closeModal(\"scheduleEditorModal\")'>&times;</span>";
+    html += "<h2>✏️ Edit Class Schedule</h2>";
+    html += "<div class='form-group'>";
+    html += "<label>Schedule JSON</label>";
+    html += "<textarea id='scheduleJson' rows='15' style='font-family:monospace;font-size:13px;width:100%;padding:10px;border:1px solid #ddd;border-radius:5px;box-sizing:border-box;'></textarea>";
+    html += "<small style='color:#666;'>Paste your schedule JSON array here. Use the format reference below.</small>";
+    html += "</div>";
+    html += "<div id='validation-errors' style='display:none;' class='error'></div>";
+    html += "<button onclick='validateAndSaveSchedule()' class='btn-primary' style='background:#4CAF50;'>💾 Validate & Save</button>";
+    html += "<button onclick='loadTemplateSchedule()' class='btn-secondary'>📋 Load Example Template</button>";
+    html += "</div>";
+    html += "</div>";
+
     html += "<div style='margin-top:30px;'>";
     html += "<a href='/' style='color:#2196F3;text-decoration:none;font-weight:bold;'>← Back to Main Dashboard</a>";
     html += "</div>";
@@ -479,11 +638,128 @@ String WebPageRenderer::renderAdminDashboard()
 
     html += "function showSection(section){";
     html += "document.getElementById('firebase-section').className=section==='firebase'?'':'hidden';";
+    html += "document.getElementById('schedule-section').className=section==='schedule'?'':'hidden';";
     html += "document.getElementById('fingerprint-section').className=section==='fingerprint'?'':'hidden';";
+    html += "if(section==='schedule')loadSchedule();";
     html += "}";
 
     html += "function showAddUserModal(){document.getElementById('addUserModal').style.display='block';}";
     html += "function closeModal(id){document.getElementById(id).style.display='none';}";
+
+    // Schedule management functions
+    html += "const dayNames=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];";
+    html += "async function loadSchedule(){";
+    html += "const scheduleDiv=document.getElementById('current-schedule');";
+    html += "scheduleDiv.innerHTML='<div class=\"spinner\"></div>';";
+    html += "try{";
+    html += "const res=await fetch(API_BASE+'/getSchedule');";
+    html += "if(!res.ok)throw new Error('HTTP '+res.status);";
+    html += "const data=await res.json();";
+    html += "if(!data.schedule||!data.schedule.entries||data.schedule.entries.length===0){";
+    html += "scheduleDiv.innerHTML='<p style=\"color:#999;\">No schedule configured yet. Click \"Edit Schedule\" to add classes.</p>';";
+    html += "return;";
+    html += "}";
+    html += "const entries=data.schedule.entries;";
+    html += "let html='<div style=\"margin-top:10px;\">';";
+    html += "entries.sort((a,b)=>a.dayOfWeek-b.dayOfWeek||a.hour-b.hour||a.minute-b.minute);";
+    html += "let currentDay=0;";
+    html += "entries.forEach(entry=>{";
+    html += "if(entry.dayOfWeek!==currentDay){";
+    html += "if(currentDay!==0)html+='</div>';";
+    html += "currentDay=entry.dayOfWeek;";
+    html += "html+=`<h4 style=\"margin-top:15px;margin-bottom:8px;color:#2196F3;\">${dayNames[entry.dayOfWeek%7]}</h4>`;";
+    html += "html+='<div style=\"margin-left:15px;\">';";
+    html += "}";
+    html += "const endHour=Math.floor((entry.hour*60+entry.minute+entry.duration)/60);";
+    html += "const endMin=(entry.hour*60+entry.minute+entry.duration)%60;";
+    html += "html+=`<div style=\"padding:8px;margin:5px 0;background:#f9f9f9;border-left:3px solid #f5576c;border-radius:3px;\">`;";
+    html += "html+=`<strong>${String(entry.hour).padStart(2,'0')}:${String(entry.minute).padStart(2,'0')} - ${String(endHour).padStart(2,'0')}:${String(endMin).padStart(2,'0')}</strong> `;";
+    html += "html+=`(${entry.duration} min)<br>`;";
+    html += "html+=`<span style=\"color:#666;\">${entry.courseName}</span><br>`;";
+    html += "html+=`<small style=\"color:#999;\">${entry.instructor}</small>`;";
+    html += "html+=`</div>`;";
+    html += "});";
+    html += "if(currentDay!==0)html+='</div>';";
+    html += "html+='</div>';";
+    html += "const updatedAt=data.schedule.updatedAt?new Date(data.schedule.updatedAt).toLocaleString():'Unknown';";
+    html += "html+=`<p style=\"margin-top:15px;color:#999;font-size:0.9em;\">Last updated: ${updatedAt}</p>`;";
+    html += "scheduleDiv.innerHTML=html;";
+    html += "}catch(e){";
+    html += "console.error('Load schedule error:',e);";
+    html += "scheduleDiv.innerHTML='<div class=\"error\">Error loading schedule: '+e.message+'</div>';";
+    html += "}}";
+
+    html += "function showScheduleEditor(){";
+    html += "loadCurrentScheduleToEditor();";
+    html += "document.getElementById('scheduleEditorModal').style.display='block';";
+    html += "}";
+
+    html += "async function loadCurrentScheduleToEditor(){";
+    html += "try{";
+    html += "const res=await fetch(API_BASE+'/getSchedule');";
+    html += "if(res.ok){";
+    html += "const data=await res.json();";
+    html += "if(data.schedule&&data.schedule.entries){";
+    html += "document.getElementById('scheduleJson').value=JSON.stringify(data.schedule.entries,null,2);";
+    html += "}else{";
+    html += "document.getElementById('scheduleJson').value='[]';";
+    html += "}";
+    html += "}else{";
+    html += "document.getElementById('scheduleJson').value='[]';";
+    html += "}";
+    html += "}catch(e){";
+    html += "document.getElementById('scheduleJson').value='[]';";
+    html += "}}";
+
+    html += "function loadTemplateSchedule(){";
+    html += "const template=[";
+    html += "{dayOfWeek:1,hour:9,minute:0,duration:90,courseName:'SOEN 422 - Embedded Systems',instructor:'Dr. Smith'},";
+    html += "{dayOfWeek:1,hour:14,minute:0,duration:75,courseName:'COMP 445 - Networks',instructor:'Prof. Johnson'},";
+    html += "{dayOfWeek:3,hour:10,minute:30,duration:90,courseName:'COMP 353 - Databases',instructor:'Dr. Lee'}";
+    html += "];";
+    html += "document.getElementById('scheduleJson').value=JSON.stringify(template,null,2);";
+    html += "}";
+
+    html += "async function validateAndSaveSchedule(){";
+    html += "const errDiv=document.getElementById('validation-errors');";
+    html += "errDiv.style.display='none';";
+    html += "const jsonText=document.getElementById('scheduleJson').value;";
+    html += "let schedule;";
+    html += "try{";
+    html += "schedule=JSON.parse(jsonText);";
+    html += "}catch(e){";
+    html += "errDiv.innerHTML='<strong>Invalid JSON:</strong><br>'+e.message;";
+    html += "errDiv.style.display='block';";
+    html += "return;";
+    html += "}";
+    html += "if(!Array.isArray(schedule)){";
+    html += "errDiv.innerHTML='<strong>Error:</strong> Schedule must be a JSON array';";
+    html += "errDiv.style.display='block';";
+    html += "return;";
+    html += "}";
+    html += "try{";
+    html += "const res=await fetch(API_BASE+'/updateSchedule',{";
+    html += "method:'PUT',";
+    html += "headers:{'Content-Type':'application/json','X-Admin-API-Key':API_KEY},";
+    html += "body:JSON.stringify({schedule:schedule})";
+    html += "});";
+    html += "const data=await res.json();";
+    html += "if(res.ok){";
+    html += "alert('✓ Schedule saved successfully! '+data.entryCount+' entries.');";
+    html += "closeModal('scheduleEditorModal');";
+    html += "loadSchedule();";
+    html += "}else{";
+    html += "if(data.validationErrors){";
+    html += "errDiv.innerHTML='<strong>Validation Errors:</strong><br>'+data.validationErrors.join('<br>');";
+    html += "}else{";
+    html += "errDiv.innerHTML='<strong>Error:</strong> '+data.error;";
+    html += "}";
+    html += "errDiv.style.display='block';";
+    html += "}";
+    html += "}catch(e){";
+    html += "errDiv.innerHTML='<strong>Error:</strong> '+e.message;";
+    html += "errDiv.style.display='block';";
+    html += "}}";
 
     html += "async function loadUsers(){";
     html += "const list=document.getElementById('users-list');";

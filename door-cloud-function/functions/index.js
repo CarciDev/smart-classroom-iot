@@ -313,3 +313,119 @@ exports.deleteUser = onRequest({cors: true}, async (req, res) => {
         res.status(500).json({ error: error.message });
     }
 });
+
+// ============================================
+// SCHEDULE CRUD ENDPOINTS
+// ============================================
+
+// Validate schedule entry
+const validateScheduleEntry = (entry, index) => {
+    const errors = [];
+
+    if (!entry.dayOfWeek || entry.dayOfWeek < 1 || entry.dayOfWeek > 7) {
+        errors.push(`Entry ${index}: dayOfWeek must be between 1 (Monday) and 7 (Sunday)`);
+    }
+
+    if (entry.hour === undefined || entry.hour < 0 || entry.hour > 23) {
+        errors.push(`Entry ${index}: hour must be between 0 and 23`);
+    }
+
+    if (entry.minute === undefined || entry.minute < 0 || entry.minute > 59) {
+        errors.push(`Entry ${index}: minute must be between 0 and 59`);
+    }
+
+    if (!entry.duration || entry.duration < 1 || entry.duration > 480) {
+        errors.push(`Entry ${index}: duration must be between 1 and 480 minutes`);
+    }
+
+    if (!entry.courseName || entry.courseName.length === 0) {
+        errors.push(`Entry ${index}: courseName is required`);
+    } else if (entry.courseName.length > 31) {
+        errors.push(`Entry ${index}: courseName must be 31 characters or less`);
+    }
+
+    if (!entry.instructor || entry.instructor.length === 0) {
+        errors.push(`Entry ${index}: instructor is required`);
+    } else if (entry.instructor.length > 31) {
+        errors.push(`Entry ${index}: instructor must be 31 characters or less`);
+    }
+
+    return errors;
+};
+
+// GET - Retrieve the schedule
+exports.getSchedule = onRequest({cors: true}, async (req, res) => {
+    try {
+        const snapshot = await db.ref('schedule').once('value');
+        const schedule = snapshot.val();
+
+        if (!schedule) {
+            return res.status(200).json({
+                schedule: [],
+                message: "No schedule found"
+            });
+        }
+
+        res.status(200).json({ schedule });
+
+    } catch (error) {
+        console.error("Error fetching schedule:", error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// PUT - Update/replace the entire schedule
+exports.updateSchedule = onRequest({cors: true}, async (req, res) => {
+    if (!verifyAdmin(req, res)) return;
+
+    try {
+        const { schedule } = req.body;
+
+        if (!schedule) {
+            return res.status(400).json({ error: "Missing schedule in request body" });
+        }
+
+        if (!Array.isArray(schedule)) {
+            return res.status(400).json({ error: "Schedule must be an array" });
+        }
+
+        if (schedule.length > 50) {
+            return res.status(400).json({ error: "Schedule cannot exceed 50 entries" });
+        }
+
+        // Validate all entries
+        const allErrors = [];
+        schedule.forEach((entry, index) => {
+            const errors = validateScheduleEntry(entry, index + 1);
+            allErrors.push(...errors);
+        });
+
+        if (allErrors.length > 0) {
+            return res.status(400).json({
+                error: "Validation failed",
+                validationErrors: allErrors
+            });
+        }
+
+        // Save to Firebase
+        const scheduleRef = db.ref('schedule');
+        await scheduleRef.set({
+            entries: schedule,
+            updatedAt: new Date().toISOString(),
+            updatedBy: "admin"
+        });
+
+        res.status(200).json({
+            message: "Schedule updated successfully",
+            entryCount: schedule.length,
+            schedule: {
+                entries: schedule,
+                updatedAt: new Date().toISOString()
+            }
+        });
+
+    } catch (error) {
+        console.error("Error updating schedule:", error);
+        res.status(500).json({ error: error.message });
+    }
+});

@@ -33,6 +33,7 @@ public:
 private:
     // Private HTML components
     static String getStylesheet();
+    static String getAvailabilityBadge(RoomState state);
     static String getRoomStatusBadge(RoomState state);
     static String getLoginForm(bool failed);
     static String getRoomInfoSection(const RoomData &data);

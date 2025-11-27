@@ -18,7 +18,7 @@ class ScheduleManager
 public:
     ScheduleManager(NanoController *nano);
 
-    // Load schedule from file or create mock data
+    // Load schedule from Firebase or fallback
     bool loadSchedule(const char *filename);
 
     // Get next scheduled class
@@ -30,10 +30,20 @@ public:
     // Get schedule count
     int getScheduleCount() const { return scheduleCount; }
 
+    // Refresh schedule from Firebase (call periodically)
+    void refreshSchedule();
+
 private:
     NanoController *nano;
     ScheduleEntry schedule[MAX_SCHEDULE_ENTRIES];
     uint8_t scheduleCount;
+    unsigned long lastFetchTime;
+
+    // Fetch schedule from Firebase
+    bool fetchScheduleFromFirebase();
+
+    // Load fallback schedule if Firebase fails
+    void loadFallbackSchedule();
 
     // Helper to parse time from Nano
     bool parseNanoTime(const char *timeStr, int &hour, int &minute, int &day);
