@@ -20,14 +20,18 @@ public:
     // Generate complete HTML pages
     static String renderLoginPage(bool failed = false);
     static void sendHomePage(WebServer *server, const RoomData &data, RoomState state, bool isAdmin);
+    static String renderAdminDashboard();
     static String renderEnrollPage(uint8_t id, const String &username);
     static String renderDeletePage(uint8_t id);
     static String renderListPage(const String &fingerprintList);
+    static String renderLoRaWaitingPage(const String &action);
 
-private:
-    // HTML components
+    // HTML components (public for streaming)
     static String getHTMLHeader(const String &title, int refreshSeconds = 0);
     static String getHTMLFooter();
+
+private:
+    // Private HTML components
     static String getStylesheet();
     static String getRoomStatusBadge(RoomState state);
     static String getLoginForm(bool failed);

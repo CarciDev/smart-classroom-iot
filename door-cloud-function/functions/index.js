@@ -12,6 +12,19 @@ const TTN_APP_ID = "door-node-app";
 const TTN_API_KEY = "NNSXS.MWD4DTG4C377X3C3RCXRKQDG7X4SR4EYAPWY7WA.ANHM7H7AR75UHH2FPLUL7FQ6D2DYDKVGLDZCA4NIEHV44JP5VULQ";
 const TTN_REGION = "nam1"; // North America
 
+// Admin API Key - In production, use Firebase Auth or a more secure method
+const ADMIN_API_KEY = "597e7815da0379d9f2bde413697e3c6feac49e054425a53daa1dabff7a0717c2"; // TODO: Replace with environment variable
+
+// Middleware to verify admin authentication
+const verifyAdmin = (req, res) => {
+  const apiKey = req.headers['x-admin-api-key'] || req.query.apiKey;
+  if (!apiKey || apiKey !== ADMIN_API_KEY) {
+    res.status(401).json({ error: "Unauthorized - Invalid API key" });
+    return false;
+  }
+  return true;
+};
+
 exports.handleUplink = onRequest({cors: true}, async (req, res) => {
     try {
         const body = req.body;
@@ -115,5 +128,188 @@ exports.handleUplink = onRequest({cors: true}, async (req, res) => {
         console.error("❌ ERROR:", error.message || error);
         console.error(error.stack);
         res.status(500).send("Error");
+    }
+});
+
+// ============================================
+// ADMIN CRUD ENDPOINTS
+// ============================================
+
+// CREATE - Add a new user
+exports.createUser = onRequest({cors: true}, async (req, res) => {
+    if (!verifyAdmin(req, res)) return;
+
+    try {
+        const { userId, name, password, role, fingerprintId } = req.body;
+
+        if (!userId || !name || !password || !role) {
+            return res.status(400).json({
+                error: "Missing required fields: userId, name, password, role"
+            });
+        }
+
+        if (role !== 'admin' && role !== 'student') {
+            return res.status(400).json({
+                error: "Invalid role. Must be 'admin' or 'student'"
+            });
+        }
+
+        const userRef = db.ref(`users/${userId}`);
+        const snapshot = await userRef.once('value');
+
+        if (snapshot.exists()) {
+            return res.status(409).json({
+                error: `User with ID ${userId} already exists`
+            });
+        }
+
+        const userData = {
+            name,
+            password,
+            role,
+            fingerprintId: fingerprintId || null,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+        };
+
+        await userRef.set(userData);
+
+        res.status(201).json({
+            message: "User created successfully",
+            userId,
+            user: userData
+        });
+
+    } catch (error) {
+        console.error("Error creating user:", error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// READ - Get all users
+exports.getAllUsers = onRequest({cors: true}, async (req, res) => {
+    if (!verifyAdmin(req, res)) return;
+
+    try {
+        const snapshot = await db.ref('users').once('value');
+        const users = snapshot.val();
+
+        if (!users) {
+            return res.status(200).json({ users: {} });
+        }
+
+        res.status(200).json({ users });
+
+    } catch (error) {
+        console.error("Error fetching users:", error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// READ - Get a specific user
+exports.getUser = onRequest({cors: true}, async (req, res) => {
+    if (!verifyAdmin(req, res)) return;
+
+    try {
+        const userId = req.query.userId || req.body.userId;
+
+        if (!userId) {
+            return res.status(400).json({ error: "Missing userId parameter" });
+        }
+
+        const snapshot = await db.ref(`users/${userId}`).once('value');
+        const user = snapshot.val();
+
+        if (!user) {
+            return res.status(404).json({ error: `User with ID ${userId} not found` });
+        }
+
+        res.status(200).json({ userId, user });
+
+    } catch (error) {
+        console.error("Error fetching user:", error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// UPDATE - Update an existing user
+exports.updateUser = onRequest({cors: true}, async (req, res) => {
+    if (!verifyAdmin(req, res)) return;
+
+    try {
+        const { userId, name, password, role, fingerprintId } = req.body;
+
+        if (!userId) {
+            return res.status(400).json({ error: "Missing userId" });
+        }
+
+        const userRef = db.ref(`users/${userId}`);
+        const snapshot = await userRef.once('value');
+
+        if (!snapshot.exists()) {
+            return res.status(404).json({ error: `User with ID ${userId} not found` });
+        }
+
+        const updates = { updatedAt: new Date().toISOString() };
+
+        if (name !== undefined) updates.name = name;
+        if (password !== undefined) updates.password = password;
+        if (role !== undefined) {
+            if (role !== 'admin' && role !== 'student') {
+                return res.status(400).json({
+                    error: "Invalid role. Must be 'admin' or 'student'"
+                });
+            }
+            updates.role = role;
+        }
+        if (fingerprintId !== undefined) updates.fingerprintId = fingerprintId;
+
+        await userRef.update(updates);
+
+        const updatedSnapshot = await userRef.once('value');
+        const updatedUser = updatedSnapshot.val();
+
+        res.status(200).json({
+            message: "User updated successfully",
+            userId,
+            user: updatedUser
+        });
+
+    } catch (error) {
+        console.error("Error updating user:", error);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// DELETE - Remove a user
+exports.deleteUser = onRequest({cors: true}, async (req, res) => {
+    if (!verifyAdmin(req, res)) return;
+
+    try {
+        const userId = req.query.userId || req.body.userId;
+
+        if (!userId) {
+            return res.status(400).json({ error: "Missing userId parameter" });
+        }
+
+        const userRef = db.ref(`users/${userId}`);
+        const snapshot = await userRef.once('value');
+
+        if (!snapshot.exists()) {
+            return res.status(404).json({ error: `User with ID ${userId} not found` });
+        }
+
+        const user = snapshot.val();
+        await userRef.remove();
+
+        res.status(200).json({
+            message: "User deleted successfully",
+            userId,
+            deletedUser: user
+        });
+
+    } catch (error) {
+        console.error("Error deleting user:", error);
+        res.status(500).json({ error: error.message });
     }
 });

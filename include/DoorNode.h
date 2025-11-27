@@ -72,6 +72,7 @@ public:
     bool deleteFingerprint(uint8_t id);
     bool deleteAllFingerprints();
     String listFingerprints();
+    uint8_t getNextAvailableFingerprintId();
 
     LoRaComm *getLoRa() { return loraComm; }
 

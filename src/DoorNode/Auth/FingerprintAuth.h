@@ -39,6 +39,7 @@ public:
     bool deleteFingerprint(uint8_t id);
     bool deleteAllFingerprints();
     String listFingerprints();
+    uint8_t getNextAvailableId();
 
     // Authentication result callback
     void setAuthCallback(void (*callback)(bool success, uint8_t id, uint8_t confidence));

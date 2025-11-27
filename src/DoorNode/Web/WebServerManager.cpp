@@ -76,10 +76,12 @@ void WebServerManager::initWebServer()
 
     server->on("/", HTTP_GET, [this]()
                { handleRoot(); });
+    server->on("/admin", HTTP_GET, [this]()
+               { handleAdminDashboard(); });
     server->on("/login", HTTP_POST, [this]()
                { handleLogin(); });
     server->on("/auth-check", HTTP_GET, [this]()
-               { handleAuthCheck(); }); // NEW ROUTE
+               { handleAuthCheck(); });
     server->on("/logout", HTTP_POST, [this]()
                { handleLogout(); });
     server->on("/toggle", HTTP_POST, [this]()
@@ -92,6 +94,8 @@ void WebServerManager::initWebServer()
                { handleDeleteAll(); });
     server->on("/list", HTTP_GET, [this]()
                { handleList(); });
+    server->on("/next-fp-id", HTTP_GET, [this]()
+               { handleNextFpId(); });
     server->onNotFound([this]()
                        { handleNotFound(); });
 
@@ -147,12 +151,9 @@ void WebServerManager::handleLogin()
         Serial.println("⚡ Queuing LoRaWAN Auth Request...");
         parent->getLoRa()->requestAuth(username, password);
 
-        // Send "Waiting" page that refreshes to /auth-check
-        String html = "<html><head><meta http-equiv='refresh' content='1;url=/auth-check'></head>";
-        html += "<body style='font-family:Arial;text-align:center;padding:50px;'>";
-        html += "<h1>🔄 Authenticating...</h1>";
-        html += "<p>Contacting Security via LoRaWAN.</p>";
-        html += "<p>Please wait...</p></body></html>";
+        // Send "Waiting" page with spinner that refreshes to /auth-check
+        String html = WebPageRenderer::renderLoRaWaitingPage("Authenticating");
+        html.replace("</head>", "<meta http-equiv='refresh' content='1;url=/auth-check'></head>");
         server->send(200, "text/html", html);
     }
     else
@@ -184,11 +185,9 @@ void WebServerManager::handleAuthCheck()
             return;
         }
 
-        // Still pending, refresh again in 1s
-        String html = "<html><head><meta http-equiv='refresh' content='1'></head>";
-        html += "<body style='font-family:Arial;text-align:center;padding:50px;'>";
-        html += "<h1>⏳ Waiting for Reply...</h1>";
-        html += "<p>Checking credentials...</p></body></html>";
+        // Still pending, refresh again in 1s with spinner
+        String html = WebPageRenderer::renderLoRaWaitingPage("Waiting for Reply");
+        html.replace("</head>", "<meta http-equiv='refresh' content='1'></head>");
         server->send(200, "text/html", html);
     }
     else if (status == 1)
@@ -234,10 +233,156 @@ void WebServerManager::handleToggle()
     server->send(302, "text/plain", "");
 }
 
-void WebServerManager::handleEnroll() { /* Same as before */ }
-void WebServerManager::handleDelete() { /* Same as before */ }
-void WebServerManager::handleDeleteAll() { /* Same as before */ }
-void WebServerManager::handleList() { /* Same as before */ }
+void WebServerManager::handleAdminDashboard()
+{
+    if (!auth.checkAuthentication(server) || !auth.isAdmin(server))
+    {
+        server->send(403, "text/plain", "Forbidden - Admin Access Only");
+        return;
+    }
+
+    String html = WebPageRenderer::renderAdminDashboard();
+    server->send(200, "text/html", html);
+}
+
+void WebServerManager::handleEnroll()
+{
+    if (!auth.checkAuthentication(server) || !auth.isAdmin(server))
+    {
+        server->send(403, "text/plain", "Forbidden");
+        return;
+    }
+
+    if (!server->hasArg("id") || !server->hasArg("username"))
+    {
+        server->send(400, "text/plain", "Missing parameters");
+        return;
+    }
+
+    uint8_t id = server->arg("id").toInt();
+    String username = server->arg("username");
+
+    String html = WebPageRenderer::renderEnrollPage(id, username);
+    server->send(200, "text/html", html);
+
+    // Trigger enrollment (this redirects the page, enrollment happens in background)
+    if (parent)
+    {
+        parent->enrollFingerprint(id, username);
+    }
+}
+
+void WebServerManager::handleDelete()
+{
+    if (!auth.checkAuthentication(server) || !auth.isAdmin(server))
+    {
+        server->send(403, "text/plain", "Forbidden");
+        return;
+    }
+
+    if (!server->hasArg("id"))
+    {
+        server->send(400, "text/plain", "Missing ID");
+        return;
+    }
+
+    uint8_t id = server->arg("id").toInt();
+
+    if (parent)
+    {
+        parent->deleteFingerprint(id);
+    }
+
+    String html = WebPageRenderer::renderDeletePage(id);
+    server->send(200, "text/html", html);
+}
+
+void WebServerManager::handleDeleteAll()
+{
+    if (!auth.checkAuthentication(server) || !auth.isAdmin(server))
+    {
+        server->send(403, "text/plain", "Forbidden");
+        return;
+    }
+
+    if (parent)
+    {
+        parent->deleteAllFingerprints();
+    }
+
+    server->sendHeader("Location", "/admin");
+    server->send(302, "text/plain", "");
+}
+
+void WebServerManager::handleList()
+{
+    if (!auth.checkAuthentication(server) || !auth.isAdmin(server))
+    {
+        server->send(403, "text/plain", "Forbidden");
+        return;
+    }
+
+    // Send header with loading message first
+    server->setContentLength(CONTENT_LENGTH_UNKNOWN);
+    server->send(200, "text/html", "");
+
+    String html = WebPageRenderer::getHTMLHeader("Enrolled Fingerprints");
+    html += "<div class='container'>";
+    html += "<h1>📋 Enrolled Fingerprints</h1>";
+    html += "<div class='loading-container'>";
+    html += "<div class='spinner'></div>";
+    html += "<p>Loading fingerprint list... This may take a moment.</p>";
+    html += "</div>";
+    html += "<div id='fp-list' style='display:none;'></div>";
+    html += "<script>";
+    html += "setTimeout(function(){";
+    html += "document.querySelector('.loading-container').style.display='none';";
+    html += "document.getElementById('fp-list').style.display='block';";
+    html += "document.getElementById('fp-list').innerHTML=`";
+
+    server->sendContent(html);
+
+    // Get fingerprint list (this is the slow part)
+    String fpList = "";
+    if (parent)
+    {
+        fpList = parent->listFingerprints();
+    }
+
+    html = fpList;
+    html += "`;}, 500);</script>";
+    html += "<p style='text-align:center;margin-top:20px;'><a href='/admin' style='color:#2196F3;text-decoration:none;font-weight:bold;'>← Back to Dashboard</a></p>";
+    html += "</div>";
+    html += WebPageRenderer::getHTMLFooter();
+
+    server->sendContent(html);
+}
+
+void WebServerManager::handleNextFpId()
+{
+    if (!auth.checkAuthentication(server) || !auth.isAdmin(server))
+    {
+        server->send(403, "text/plain", "Forbidden");
+        return;
+    }
+
+    uint8_t nextId = 0;
+    if (parent)
+    {
+        nextId = parent->getNextAvailableFingerprintId();
+    }
+
+    if (nextId == 0)
+    {
+        server->send(500, "application/json", "{\"error\":\"No available slots or sensor error\"}");
+    }
+    else
+    {
+        String response = "{\"nextId\":" + String(nextId) + "}";
+        server->send(200, "application/json", response);
+    }
+}
+
 void WebServerManager::handleNotFound() { server->send(404, "text/plain", "404"); }
 
 bool WebServerManager::getRoomData(RoomData &data, RoomState &state)

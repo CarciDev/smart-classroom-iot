@@ -232,9 +232,17 @@ bool FingerprintAuth::enrollFingerprint(uint8_t id, String username)
         Serial.printf("User: %s\n", username.c_str());
     }
 
-    // First scan
-    Serial.println(">>> Place finger on sensor...");
+    // First scan - BLUE LED (breathing)
+    Serial.println(">>> STEP 1: Place finger on sensor...");
     finger->LEDcontrol(FINGERPRINT_LED_BREATHING, 100, FINGERPRINT_LED_BLUE);
+
+    // Play enrollment start sound (rising chirp)
+    if (nano)
+    {
+        nano->playBuzzer(800, 100);
+        delay(100);
+        nano->playBuzzer(1000, 100);
+    }
 
     int p = -1;
     unsigned long lastDebugPrint = 0;
@@ -250,26 +258,69 @@ bool FingerprintAuth::enrollFingerprint(uint8_t id, String username)
                 lastDebugPrint = millis();
             }
         }
-
-        // Allow breaking the loop if needed (e.g. timeout)
-        // For now, we just wait indefinitely as per original logic
         delay(50);
+    }
+
+    Serial.println("✓ First image captured!");
+    finger->LEDcontrol(FINGERPRINT_LED_ON, 0, FINGERPRINT_LED_BLUE, 1);
+
+    // Step 1 complete sound (single beep)
+    if (nano)
+    {
+        nano->playBuzzer(1200, 150);
     }
 
     p = finger->image2Tz(1);
     if (p != FINGERPRINT_OK)
     {
         Serial.println("✗ Image conversion failed");
+        finger->LEDcontrol(FINGERPRINT_LED_FLASHING, 25, FINGERPRINT_LED_RED, 5);
+        delay(1000);
+        finger->LEDcontrol(FINGERPRINT_LED_BREATHING, 100, FINGERPRINT_LED_BLUE);
         return false;
     }
 
-    Serial.println("\n>>> Remove finger...");
-    finger->LEDcontrol(FINGERPRINT_LED_OFF, 0, FINGERPRINT_LED_RED);
-    delay(2000);
+    // Wait for finger removal - RED LED (solid)
+    Serial.println("\n>>> STEP 2: Remove finger...");
+    finger->LEDcontrol(FINGERPRINT_LED_ON, 0, FINGERPRINT_LED_RED, 1);
 
-    // Second scan
-    Serial.println("\n>>> Place SAME finger again...");
+    // Play "remove finger" sound (descending tone)
+    if (nano)
+    {
+        nano->playBuzzer(1000, 100);
+        delay(100);
+        nano->playBuzzer(800, 100);
+    }
+
+    delay(500);
+
+    // Actively wait for finger to be removed
+    while (finger->getImage() != FINGERPRINT_NOFINGER)
+    {
+        delay(50);
+    }
+    Serial.println("✓ Finger removed");
+    finger->LEDcontrol(FINGERPRINT_LED_OFF, 0, FINGERPRINT_LED_RED);
+
+    // Step 2 complete sound (quick beep)
+    if (nano)
+    {
+        nano->playBuzzer(900, 100);
+    }
+
+    delay(1000);
+
+    // Second scan - PURPLE LED
+    Serial.println("\n>>> STEP 3: Place SAME finger again...");
     finger->LEDcontrol(FINGERPRINT_LED_BREATHING, 100, FINGERPRINT_LED_PURPLE);
+
+    // Play step 3 sound (rising chirp, higher pitch)
+    if (nano)
+    {
+        nano->playBuzzer(1000, 100);
+        delay(100);
+        nano->playBuzzer(1200, 100);
+    }
 
     p = -1;
     lastDebugPrint = 0;
@@ -287,12 +338,44 @@ bool FingerprintAuth::enrollFingerprint(uint8_t id, String username)
         delay(50);
     }
 
+    Serial.println("✓ Second image captured!");
+    finger->LEDcontrol(FINGERPRINT_LED_ON, 0, FINGERPRINT_LED_PURPLE, 1);
+
+    // Step 3 complete sound (double beep)
+    if (nano)
+    {
+        nano->playBuzzer(1400, 100);
+        delay(100);
+        nano->playBuzzer(1400, 100);
+    }
+
     p = finger->image2Tz(2);
     if (p != FINGERPRINT_OK)
     {
         Serial.println("✗ Image conversion failed");
+        finger->LEDcontrol(FINGERPRINT_LED_FLASHING, 25, FINGERPRINT_LED_RED, 5);
+        delay(1000);
+        finger->LEDcontrol(FINGERPRINT_LED_BREATHING, 100, FINGERPRINT_LED_BLUE);
         return false;
     }
+
+    // Wait for finger removal before processing
+    Serial.println("\n>>> STEP 4: Remove finger (processing)...");
+    finger->LEDcontrol(FINGERPRINT_LED_FLASHING, 50, FINGERPRINT_LED_BLUE, 5);
+
+    // Play processing sound (descending tone)
+    if (nano)
+    {
+        nano->playBuzzer(1200, 100);
+        delay(100);
+        nano->playBuzzer(1000, 100);
+    }
+
+    while (finger->getImage() != FINGERPRINT_NOFINGER)
+    {
+        delay(50);
+    }
+    Serial.println("✓ Finger removed - Processing...");
 
     // Create and store model
     Serial.println("\n>>> Creating fingerprint model...");
@@ -449,6 +532,28 @@ String FingerprintAuth::listFingerprints()
     html += "<p style='margin-top:15px;'><strong>Total:</strong> " + String(foundCount) + " fingerprints</p>";
 
     return html;
+}
+
+uint8_t FingerprintAuth::getNextAvailableId()
+{
+    if (!finger)
+        return 0;
+
+    // Scan for the first available ID (smallest ID first)
+    for (uint8_t id = 1; id <= MAX_FINGERPRINTS; id++)
+    {
+        uint8_t p = finger->loadModel(id);
+        if (p != FINGERPRINT_OK)
+        {
+            // This ID is available
+            Serial.printf("  → Next available ID: %d\n", id);
+            return id;
+        }
+    }
+
+    // All IDs are occupied
+    Serial.println("  ✗ All fingerprint slots full!");
+    return 0;
 }
 
 void FingerprintAuth::loadFingerprintNames()

@@ -409,6 +409,13 @@ String DoorNode::listFingerprints()
     return fingerAuth->listFingerprints();
 }
 
+uint8_t DoorNode::getNextAvailableFingerprintId()
+{
+    if (!fingerAuth)
+        return 0;
+    return fingerAuth->getNextAvailableId();
+}
+
 void DoorNode::updateDisplay()
 {
     if (!displayRenderer)

@@ -46,13 +46,15 @@ private:
 
     // Routes
     void handleRoot();
+    void handleAdminDashboard();
     void handleLogin();
-    void handleAuthCheck(); // <--- NEW: Checks LoRa status
+    void handleAuthCheck();
     void handleToggle();
     void handleEnroll();
     void handleDelete();
     void handleDeleteAll();
     void handleList();
+    void handleNextFpId();
     void handleLogout();
     void handleNotFound();
 

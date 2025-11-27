@@ -1506,6 +1506,13 @@ String DoorNode::listFingerprints()
     return html;
 }
 
+uint8_t DoorNode::getNextAvailableFingerprintId()
+{
+    if (!fingerAuth)
+        return 0;
+    return fingerAuth->getNextAvailableId();
+}
+
 void DoorNode::loadFingerprintNames()
 {
     if (!LittleFS.exists("/fingerprints.json"))
