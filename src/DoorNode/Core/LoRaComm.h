@@ -48,6 +48,9 @@ public:
     // Notification System (P2P)
     bool checkNotifications(NotificationPacket &packet);
 
+    // Desk Occupancy (P2P)
+    bool checkOccupancy(OccupancyPacket &packet);
+
     // Authentication (LoRaWAN)
     void requestAuth(String username, String password);
     int getAuthStatus(); // 0=Pending, 1=Success, 2=Failed

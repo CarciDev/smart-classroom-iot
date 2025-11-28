@@ -38,6 +38,7 @@
 #define MAX_OCCUPANCY 20
 #define PASSWORD_DISPLAY_DURATION 30000
 #define DISPLAY_UPDATE_INTERVAL 45000
+#define OCCUPANCY_DISPLAY_REFRESH_INTERVAL 30000  // Wait 30s between occupancy refreshes
 #define LORA_CHECK_INTERVAL 5000
 
 class DoorNode
@@ -109,6 +110,8 @@ private:
     uint32_t passwordTimeRemaining;
     unsigned long passwordDisplayTime;
     unsigned long lastDisplayUpdate;
+    bool pendingOccupancyUpdate;
+    unsigned long lastOccupancyDisplayRefresh;
 
     // Room data
     RoomState currentRoomState;
@@ -126,6 +129,7 @@ private:
     void checkPeriodicDisplayUpdate();
     void checkLoRaMessages();
     void checkLoRaNotifications();
+    void checkLoRaOccupancy();
 
     // Authentication callback
     static void onFingerprintAuth(bool success, uint8_t id, uint8_t confidence);

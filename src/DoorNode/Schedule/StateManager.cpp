@@ -194,8 +194,8 @@ void StateManager::updateStatusLED(RoomState state, NotificationLog* activeNotif
         break;
 
     case STATE_OCCUPIED:
-        // Green solid - Room occupied but no class
-        setLED(LED_SOLID, 0, 255, 0);
+        // Blue solid - Treat occupied same as available (no green LED indicator)
+        setLED(LED_SOLID, 0, 0, 255);
         break;
 
     case STATE_NO_SIGNAL:

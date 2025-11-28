@@ -11,9 +11,10 @@
 #include <Arduino.h>
 
 // LoRa Packet Types
-#define PKT_TYPE_STATUS 0 // Regular status update
-#define PKT_TYPE_ALERT 1  // Alert condition
-#define PKT_TYPE_RATING 2 // User rating
+#define PKT_TYPE_STATUS 0    // Regular status update
+#define PKT_TYPE_ALERT 1     // Alert condition
+#define PKT_TYPE_RATING 2    // User rating
+#define PKT_TYPE_OCCUPANCY 3 // Desk occupancy status
 
 // Weather Station Packet (shared between WeatherStation and DoorNode)
 struct WeatherPacket
@@ -94,5 +95,17 @@ struct NotificationLog
     unsigned long timestamp;
     bool active;  // Whether notification is currently displayed
 };
+
+// Occupancy Packet (sent from Desk Nodes to Door Node)
+struct OccupancyPacket
+{
+    uint8_t packetType;      // Must be PKT_TYPE_OCCUPANCY (3)
+    uint8_t deskId;          // Unique desk identifier (1-255)
+    uint8_t occupied;        // 0=empty, 1=occupied
+    float distance;          // Current distance reading (cm)
+    uint8_t ergonomicState;  // 0=empty, 1=too close, 2=optimal, 3=too far
+    uint32_t timestamp;      // Timestamp
+    uint8_t checksum;        // Packet validation
+} __attribute__((packed));
 
 #endif // COMMON_TYPES_H

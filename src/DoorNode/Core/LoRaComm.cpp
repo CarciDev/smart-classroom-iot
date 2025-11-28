@@ -310,6 +310,40 @@ bool LoRaComm::checkNotifications(NotificationPacket &packet)
     return false;
 }
 
+bool LoRaComm::checkOccupancy(OccupancyPacket &packet)
+{
+    if (currentMode != MODE_WEATHER_P2P || !packetReceived)
+        return false;
+
+    // Check packet length first to determine type without consuming the buffer
+    // OccupancyPacket = 13 bytes
+    size_t packetLength = radio->getPacketLength();
+
+    // If it's not the right size for an occupancy packet, leave it for other handlers
+    if (packetLength != sizeof(OccupancyPacket))
+    {
+        return false;  // Don't consume flag, let other handlers check it
+    }
+
+    // It's an occupancy packet - consume the flag and read the data
+    packetReceived = false;
+    int state = radio->readData((uint8_t *)&packet, sizeof(OccupancyPacket));
+
+    if (state == RADIOLIB_ERR_NONE)
+    {
+        // Verify it's actually an occupancy packet type
+        if (packet.packetType == PKT_TYPE_OCCUPANCY)
+        {
+            radio->startReceive();
+            return true;
+        }
+    }
+
+    // Failed to read or wrong packet type - restart receive
+    radio->startReceive();
+    return false;
+}
+
 int LoRaComm::getAuthStatus()
 {
     int res = authResult;

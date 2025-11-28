@@ -28,6 +28,8 @@ DoorNode::DoorNode()
       passwordVisible(false),
       passwordDisplayTime(0),
       lastDisplayUpdate(0),
+      pendingOccupancyUpdate(false),
+      lastOccupancyDisplayRefresh(0),
       currentRoomState(STATE_NO_SIGNAL),
       currentOccupancy(0),
       comfortScore(0),
@@ -247,8 +249,8 @@ void DoorNode::update()
         if (strcmp(lastNextClass, currentNextClass) != 0)
         {
             strcpy(lastNextClass, currentNextClass);
-            Serial.println("Next class changed - updating display");
-            updateDisplay();
+            Serial.println("Next class changed - queuing display update");
+            pendingOccupancyUpdate = true;  // Queue the update
         }
     }
 
@@ -257,8 +259,26 @@ void DoorNode::update()
     // the interrupt flag, while checkMessages() consumes it immediately
     checkLoRaNotifications();
 
+    // 6.5. Check LoRa Occupancy (Desk Node Data)
+    // Also peeks at packet size before consuming
+    checkLoRaOccupancy();
+
     // 7. Check LoRa Messages (Weather Station Data)
     checkLoRaMessages();
+
+    // 7.5. Process Pending Occupancy Display Updates (30s throttle)
+    if (pendingOccupancyUpdate && !passwordVisible && displayRenderer)
+    {
+        // Check if 30 seconds have passed since last occupancy display refresh
+        if (now - lastOccupancyDisplayRefresh >= OCCUPANCY_DISPLAY_REFRESH_INTERVAL)
+        {
+            Serial.println("\n⏰ 30-second interval elapsed - Processing queued occupancy update");
+            updateDisplay();
+            pendingOccupancyUpdate = false;
+            lastOccupancyDisplayRefresh = now;
+            Serial.println("  ✅ Display refreshed with latest occupancy data\n");
+        }
+    }
 
     // 8. Periodic Maintenance (Keep alive check)
     if (now - lastLoRaCheck >= LORA_CHECK_INTERVAL)
@@ -323,8 +343,18 @@ void DoorNode::showStatus()
 {
     displayMode = MODE_STATUS;
     passwordVisible = false;
+
     if (displayRenderer)
     {
+        // If there's a pending update and 30 seconds have passed, apply it now
+        if (pendingOccupancyUpdate &&
+            (millis() - lastOccupancyDisplayRefresh >= OCCUPANCY_DISPLAY_REFRESH_INTERVAL))
+        {
+            Serial.println("  → Applying queued update (30s elapsed during password display)");
+            pendingOccupancyUpdate = false;
+            lastOccupancyDisplayRefresh = millis();
+        }
+
         updateDisplay();
     }
 }
@@ -521,6 +551,16 @@ void DoorNode::checkPasswordTimeout()
             Serial.println("Password display timeout - returning to status mode");
             passwordVisible = false;
             displayMode = MODE_STATUS;
+
+            // If there's a pending update and 30 seconds have passed, apply it now
+            if (pendingOccupancyUpdate &&
+                (millis() - lastOccupancyDisplayRefresh >= OCCUPANCY_DISPLAY_REFRESH_INTERVAL))
+            {
+                Serial.println("  → Applying queued update (30s elapsed during password display)");
+                pendingOccupancyUpdate = false;
+                lastOccupancyDisplayRefresh = millis();
+            }
+
             updateDisplay(); // Update when password times out
         }
     }
@@ -568,11 +608,11 @@ void DoorNode::checkLoRaMessages()
         Serial.printf("  Packet Timestamp: %lu ms\n", packet.timestamp);
         Serial.println("═══════════════════════════════════════\n");
 
-        // Update display if not showing password
+        // Queue display update (will refresh after 30s delay)
         if (!passwordVisible && displayRenderer)
         {
-            Serial.println("  → Updating display with new data...");
-            updateDisplay();
+            pendingOccupancyUpdate = true;
+            Serial.println("  → Weather data update queued (will refresh after 30s delay)");
         }
     }
 }
@@ -666,6 +706,68 @@ void DoorNode::checkLoRaNotifications()
         else
         {
             Serial.println("  ❌ Notification rejected (invalid password or checksum)");
+        }
+    }
+}
+
+void DoorNode::checkLoRaOccupancy()
+{
+    if (!loraComm || !loraComm->isReady())
+        return;
+
+    OccupancyPacket packet;
+    if (loraComm->checkOccupancy(packet))
+    {
+        Serial.println("\n📊 Received Desk Occupancy packet");
+        Serial.println("═══════════════════════════════════════");
+        Serial.printf("  Desk ID: %d\n", packet.deskId);
+        Serial.printf("  Occupied: %s\n", packet.occupied ? "YES" : "NO");
+        Serial.printf("  Distance: %.1f cm\n", packet.distance);
+        const char* stateNames[] = {"EMPTY", "TOO CLOSE", "OPTIMAL", "TOO FAR"};
+        Serial.printf("  Ergonomic State: %s\n", stateNames[packet.ergonomicState]);
+        Serial.printf("  Timestamp: %lu ms\n", packet.timestamp);
+        Serial.printf("  Checksum: 0x%02X\n", packet.checksum);
+
+        // Validate checksum
+        uint8_t calculatedChecksum = 0;
+        const uint8_t* data = (const uint8_t*)&packet;
+        for (size_t i = 0; i < sizeof(OccupancyPacket) - 1; i++)
+        {
+            calculatedChecksum ^= data[i];
+        }
+
+        if (calculatedChecksum == packet.checksum)
+        {
+            Serial.println("  ✓ Checksum valid");
+
+            // Update occupancy count based on desk status
+            // For now, we'll use a simple approach: if desk is occupied, count = 1
+            // In the future, this could track multiple desks
+            if (packet.occupied)
+            {
+                currentOccupancy = 1;  // At least one desk is occupied
+                Serial.printf("  → Updated occupancy: %d/%d\n", currentOccupancy, MAX_OCCUPANCY);
+            }
+            else
+            {
+                currentOccupancy = 0;
+                Serial.printf("  → Updated occupancy: %d/%d\n", currentOccupancy, MAX_OCCUPANCY);
+            }
+
+            Serial.println("═══════════════════════════════════════\n");
+
+            // Queue display update (will refresh after 30s delay)
+            if (!passwordVisible && displayRenderer)
+            {
+                pendingOccupancyUpdate = true;
+                Serial.println("  → Occupancy update queued (will refresh after 30s delay)");
+            }
+        }
+        else
+        {
+            Serial.printf("  ✗ Checksum invalid! Expected 0x%02X, got 0x%02X\n",
+                         calculatedChecksum, packet.checksum);
+            Serial.println("═══════════════════════════════════════\n");
         }
     }
 }
