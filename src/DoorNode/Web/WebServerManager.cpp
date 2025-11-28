@@ -270,13 +270,21 @@ void WebServerManager::handleEnroll()
     uint8_t id = server->arg("id").toInt();
     String username = server->arg("username");
 
-    String html = WebPageRenderer::renderEnrollPage(id, username);
-    server->send(200, "text/html", html);
-
-    // Trigger enrollment (this redirects the page, enrollment happens in background)
+    // Start enrollment (this is BLOCKING - waits for user to complete fingerprint scans)
+    bool success = false;
     if (parent)
     {
-        parent->enrollFingerprint(id, username);
+        success = parent->enrollFingerprint(id, username);
+    }
+
+    // Send response AFTER enrollment completes
+    if (success)
+    {
+        server->send(200, "text/plain", "Enrollment completed successfully");
+    }
+    else
+    {
+        server->send(500, "text/plain", "Enrollment failed");
     }
 }
 

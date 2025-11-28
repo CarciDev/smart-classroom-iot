@@ -77,8 +77,10 @@ String WebPageRenderer::getStylesheet()
            "@keyframes pulse-red{0%,100%{box-shadow:0 0 0 0 rgba(244,67,54,0.7);}50%{box-shadow:0 0 0 10px rgba(244,67,54,0);}}"
            "@keyframes spin{0%{transform:rotate(0deg);}100%{transform:rotate(360deg);}}"
            "@keyframes fadeIn{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}"
+           "@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.6;}}"
            ".enroll-step{transition:all 0.5s ease;}"
            ".enroll-step.active{animation:fadeIn 0.5s ease;}"
+           "#enrollment-status{animation:pulse 2s infinite;}"
            "input,select{width:100%;padding:12px;margin:5px 0;border:1px solid #ddd;border-radius:5px;"
            "box-sizing:border-box;font-size:16px;}"
            "label{display:block;margin-top:15px;color:#666;font-weight:bold;}"
@@ -101,9 +103,9 @@ String WebPageRenderer::getStylesheet()
            ".user-actions{display:flex;gap:10px;}"
            ".user-actions button{width:auto;padding:8px 15px;margin:0;font-size:14px;}"
            ".modal{display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;overflow:auto;"
-           "background:rgba(0,0,0,0.5);}"
+           "background-color:rgba(0,0,0,0.5);-webkit-overflow-scrolling:touch;}"
            ".modal-content{background:#fff;margin:5% auto;padding:30px;border-radius:10px;width:90%;max-width:500px;"
-           "box-shadow:0 4px 20px rgba(0,0,0,0.3);}"
+           "box-shadow:0 4px 20px rgba(0,0,0,0.3);position:relative;animation:fadeIn 0.3s ease;}"
            ".close{color:#aaa;float:right;font-size:28px;font-weight:bold;cursor:pointer;}"
            ".close:hover{color:#000;}"
            "table{width:100%;border-collapse:collapse;margin:20px 0;}"
@@ -957,36 +959,39 @@ String WebPageRenderer::renderAdminDashboard()
     html += "modal.className='modal';";
     html += "modal.id='enrollmentGuideModal';";
     html += "modal.style.display='block';";
-    html += "modal.innerHTML=`<div class='modal-content' style='max-width:600px;'>`;";
-    html += "modal.innerHTML+=`<h2 style='margin-top:0;color:#2196F3;'>👆 Fingerprint Enrollment</h2>`;";
-    html += "modal.innerHTML+=`<div style='background:#E3F2FD;padding:15px;border-radius:8px;margin-bottom:20px;'>`;";
-    html += "modal.innerHTML+=`<p style='margin:0;'><strong>User:</strong> ${userName}</p>`;";
-    html += "modal.innerHTML+=`<p style='margin:5px 0 0 0;'><strong>Fingerprint ID:</strong> #${fpId}</p>`;";
-    html += "modal.innerHTML+=`</div>`;";
-    html += "modal.innerHTML+=`<h3 style='margin-top:20px;margin-bottom:10px;color:#666;'>Follow these steps:</h3>`;";
-    html += "modal.innerHTML+=`<div id='step-1' class='enroll-step' style='padding:12px;margin:8px 0;border-left:4px solid #2196F3;background:white;border-radius:5px;box-shadow:0 2px 4px rgba(0,0,0,0.1);'>`;";
-    html += "modal.innerHTML+=`<div style='display:flex;align-items:center;gap:12px;'>`;";
-    html += "modal.innerHTML+=`<div style='width:36px;height:36px;border-radius:50%;background:#2196F3;display:flex;align-items:center;justify-content:center;color:white;font-weight:bold;flex-shrink:0;font-size:18px;'>1</div>`;";
-    html += "modal.innerHTML+=`<div style='flex:1;'><strong style='font-size:16px;'>Place your finger</strong><br><small style='color:#2196F3;'>LED: 🔵 Blue Breathing</small></div>`;";
-    html += "modal.innerHTML+=`</div></div>`;";
-    html += "modal.innerHTML+=`<div id='step-2' class='enroll-step' style='padding:12px;margin:8px 0;border-left:4px solid #F44336;background:#fafafa;border-radius:5px;opacity:0.4;'>`;";
-    html += "modal.innerHTML+=`<div style='display:flex;align-items:center;gap:12px;'>`;";
-    html += "modal.innerHTML+=`<div style='width:36px;height:36px;border-radius:50%;background:#F44336;display:flex;align-items:center;justify-content:center;color:white;font-weight:bold;flex-shrink:0;font-size:18px;'>2</div>`;";
-    html += "modal.innerHTML+=`<div style='flex:1;'><strong style='font-size:16px;'>Remove your finger</strong><br><small style='color:#F44336;'>LED: 🔴 Red Solid</small></div>`;";
-    html += "modal.innerHTML+=`</div></div>`;";
-    html += "modal.innerHTML+=`<div id='step-3' class='enroll-step' style='padding:12px;margin:8px 0;border-left:4px solid #9C27B0;background:#fafafa;border-radius:5px;opacity:0.4;'>`;";
-    html += "modal.innerHTML+=`<div style='display:flex;align-items:center;gap:12px;'>`;";
-    html += "modal.innerHTML+=`<div style='width:36px;height:36px;border-radius:50%;background:#9C27B0;display:flex;align-items:center;justify-content:center;color:white;font-weight:bold;flex-shrink:0;font-size:18px;'>3</div>`;";
-    html += "modal.innerHTML+=`<div style='flex:1;'><strong style='font-size:16px;'>Place SAME finger again</strong><br><small style='color:#9C27B0;'>LED: 🟣 Purple Breathing</small></div>`;";
-    html += "modal.innerHTML+=`</div></div>`;";
-    html += "modal.innerHTML+=`<div id='step-4' class='enroll-step' style='padding:12px;margin:8px 0;border-left:4px solid #4CAF50;background:#fafafa;border-radius:5px;opacity:0.4;'>`;";
-    html += "modal.innerHTML+=`<div style='display:flex;align-items:center;gap:12px;'>`;";
-    html += "modal.innerHTML+=`<div style='width:36px;height:36px;border-radius:50%;background:#4CAF50;display:flex;align-items:center;justify-content:center;color:white;font-weight:bold;flex-shrink:0;font-size:18px;'>4</div>`;";
-    html += "modal.innerHTML+=`<div style='flex:1;'><strong style='font-size:16px;'>Processing...</strong><br><small style='color:#2196F3;'>LED: 🔵 Blue Flashing</small></div>`;";
-    html += "modal.innerHTML+=`</div></div>`;";
-    html += "modal.innerHTML+=`<button id='start-enroll-btn' onclick='startEnrollment(${fpId},\"${userName}\")' class='btn-enroll' style='width:100%;margin-top:20px;'>▶ Start Enrollment</button>`;";
-    html += "modal.innerHTML+=`<button onclick='cancelEnrollment()' class='btn-secondary' style='width:100%;margin-top:10px;'>✕ Cancel</button>`;";
-    html += "modal.innerHTML+=`</div>`;";
+    html += "let modalHtml='';";
+    html += "modalHtml+='<div class=\"modal-content\" style=\"max-width:600px;\">';";
+    html += "modalHtml+='<h2 style=\"margin-top:0;color:#2196F3;\">👆 Fingerprint Enrollment</h2>';";
+    html += "modalHtml+='<div style=\"background:#E3F2FD;padding:15px;border-radius:8px;margin-bottom:20px;\">';";
+    html += "modalHtml+='<p style=\"margin:0;\"><strong>User:</strong> '+userName+'</p>';";
+    html += "modalHtml+='<p style=\"margin:5px 0 0 0;\"><strong>Fingerprint ID:</strong> #'+fpId+'</p>';";
+    html += "modalHtml+='</div>';";
+    html += "modalHtml+='<h3 style=\"margin-top:20px;margin-bottom:10px;color:#666;\">Follow these steps (watch the LED):</h3>';";
+    html += "modalHtml+='<div id=\"enrollment-status\" style=\"padding:10px;margin-bottom:15px;background:#E3F2FD;border-radius:5px;text-align:center;font-weight:bold;color:#1976D2;display:none;\">⏳ Watch the LED on the device for instructions...</div>';";
+    html += "modalHtml+='<div id=\"step-1\" class=\"enroll-step\" style=\"padding:12px;margin:8px 0;border-left:4px solid #2196F3;background:#fafafa;border-radius:5px;opacity:0.5;transition:all 0.3s;\">';";
+    html += "modalHtml+='<div style=\"display:flex;align-items:center;gap:12px;\">';";
+    html += "modalHtml+='<div style=\"width:36px;height:36px;border-radius:50%;background:#2196F3;display:flex;align-items:center;justify-content:center;color:white;font-weight:bold;flex-shrink:0;font-size:18px;\">1</div>';";
+    html += "modalHtml+='<div style=\"flex:1;\"><strong style=\"font-size:16px;\">Place your finger</strong><br><small style=\"color:#2196F3;\">LED: 🔵 Blue Breathing</small></div>';";
+    html += "modalHtml+='</div></div>';";
+    html += "modalHtml+='<div id=\"step-2\" class=\"enroll-step\" style=\"padding:12px;margin:8px 0;border-left:4px solid #F44336;background:#fafafa;border-radius:5px;opacity:0.5;transition:all 0.3s;\">';";
+    html += "modalHtml+='<div style=\"display:flex;align-items:center;gap:12px;\">';";
+    html += "modalHtml+='<div style=\"width:36px;height:36px;border-radius:50%;background:#F44336;display:flex;align-items:center;justify-content:center;color:white;font-weight:bold;flex-shrink:0;font-size:18px;\">2</div>';";
+    html += "modalHtml+='<div style=\"flex:1;\"><strong style=\"font-size:16px;\">Remove your finger</strong><br><small style=\"color:#F44336;\">LED: 🔴 Red Solid</small></div>';";
+    html += "modalHtml+='</div></div>';";
+    html += "modalHtml+='<div id=\"step-3\" class=\"enroll-step\" style=\"padding:12px;margin:8px 0;border-left:4px solid #9C27B0;background:#fafafa;border-radius:5px;opacity:0.5;transition:all 0.3s;\">';";
+    html += "modalHtml+='<div style=\"display:flex;align-items:center;gap:12px;\">';";
+    html += "modalHtml+='<div style=\"width:36px;height:36px;border-radius:50%;background:#9C27B0;display:flex;align-items:center;justify-content:center;color:white;font-weight:bold;flex-shrink:0;font-size:18px;\">3</div>';";
+    html += "modalHtml+='<div style=\"flex:1;\"><strong style=\"font-size:16px;\">Place SAME finger again</strong><br><small style=\"color:#9C27B0;\">LED: 🟣 Purple Breathing</small></div>';";
+    html += "modalHtml+='</div></div>';";
+    html += "modalHtml+='<div id=\"step-4\" class=\"enroll-step\" style=\"padding:12px;margin:8px 0;border-left:4px solid #4CAF50;background:#fafafa;border-radius:5px;opacity:0.5;transition:all 0.3s;\">';";
+    html += "modalHtml+='<div style=\"display:flex;align-items:center;gap:12px;\">';";
+    html += "modalHtml+='<div style=\"width:36px;height:36px;border-radius:50%;background:#4CAF50;display:flex;align-items:center;justify-content:center;color:white;font-weight:bold;flex-shrink:0;font-size:18px;\">4</div>';";
+    html += "modalHtml+='<div style=\"flex:1;\"><strong style=\"font-size:16px;\">Processing...</strong><br><small style=\"color:#2196F3;\">LED: 🔵 Blue Flashing</small></div>';";
+    html += "modalHtml+='</div></div>';";
+    html += "modalHtml+='<button id=\"start-enroll-btn\" onclick=\\'startEnrollment('+fpId+',\"'+userName+'\")\\'  class=\"btn-enroll\" style=\"width:100%;margin-top:20px;\">▶ Start Enrollment</button>';";
+    html += "modalHtml+='<button onclick=\"cancelEnrollment()\" class=\"btn-secondary\" style=\"width:100%;margin-top:10px;\">✕ Cancel</button>';";
+    html += "modalHtml+='</div>';";
+    html += "modal.innerHTML=modalHtml;";
     html += "document.body.appendChild(modal);";
     html += "}";
 
@@ -996,19 +1001,25 @@ String WebPageRenderer::renderAdminDashboard()
     html += "}";
 
     html += "async function startEnrollment(fpId,userName){";
-    html += "document.getElementById('start-enroll-btn').disabled=true;";
-    html += "document.getElementById('start-enroll-btn').textContent='⏳ Enrolling...';";
+    html += "const btn=document.getElementById('start-enroll-btn');";
+    html += "const statusDiv=document.getElementById('enrollment-status');";
+    html += "btn.disabled=true;";
+    html += "btn.textContent='⏳ Enrolling - Follow the LED on the device...';";
+    html += "statusDiv.style.display='block';";
+    html += "const step1=document.getElementById('step-1');";
+    html += "const step2=document.getElementById('step-2');";
+    html += "const step3=document.getElementById('step-3');";
+    html += "const step4=document.getElementById('step-4');";
+    html += "setTimeout(()=>{step1.style.opacity='1';step1.style.background='white';step1.style.boxShadow='0 4px 8px rgba(33,150,243,0.3)';},200);";
+    html += "setTimeout(()=>{step1.style.opacity='0.7';step1.style.boxShadow='0 2px 4px rgba(0,0,0,0.1)';step2.style.opacity='1';step2.style.background='white';step2.style.boxShadow='0 4px 8px rgba(244,67,54,0.3)';},2500);";
+    html += "setTimeout(()=>{step2.style.opacity='0.7';step2.style.boxShadow='0 2px 4px rgba(0,0,0,0.1)';step3.style.opacity='1';step3.style.background='white';step3.style.boxShadow='0 4px 8px rgba(156,39,176,0.3)';},4500);";
+    html += "setTimeout(()=>{step3.style.opacity='0.7';step3.style.boxShadow='0 2px 4px rgba(0,0,0,0.1)';step4.style.opacity='1';step4.style.background='white';step4.style.boxShadow='0 4px 8px rgba(76,175,80,0.3)';},7000);";
     html += "const form=new FormData();";
     html += "form.append('id',fpId);";
     html += "form.append('username',userName);";
     html += "try{";
     html += "const res=await fetch('/enroll',{method:'POST',body:form});";
     html += "if(res.ok){";
-    html += "setTimeout(()=>{document.getElementById('step-1').style.opacity='1';document.getElementById('step-1').style.background='white';},500);";
-    html += "setTimeout(()=>{document.getElementById('step-2').style.opacity='1';document.getElementById('step-2').style.background='white';},8000);";
-    html += "setTimeout(()=>{document.getElementById('step-3').style.opacity='1';document.getElementById('step-3').style.background='white';},12000);";
-    html += "setTimeout(()=>{document.getElementById('step-4').style.opacity='1';document.getElementById('step-4').style.background='white';},20000);";
-    html += "setTimeout(async ()=>{";
     html += "document.getElementById('enrollmentGuideModal').remove();";
     html += "document.getElementById('editUserFpId').value=fpId;";
     html += "document.getElementById('editFpStatus').textContent='(Syncing to Firebase...)';";
@@ -1036,7 +1047,6 @@ String WebPageRenderer::renderAdminDashboard()
     html += "document.getElementById('editFpStatus').style.color='#F44336';";
     html += "alert('⚠️ Fingerprint enrolled on sensor but Firebase sync failed. Click Save Changes to retry.');";
     html += "}";
-    html += "},25000);";
     html += "}else{";
     html += "alert('Enrollment failed: HTTP '+res.status);";
     html += "document.getElementById('enrollmentGuideModal').remove();";
