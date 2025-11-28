@@ -20,6 +20,7 @@ DoorNode::DoorNode()
       stateManager(nullptr),
       loraComm(nullptr),
       notificationManager(nullptr),
+      passwordManager(nullptr),
       nanoSerial(nullptr),
       nano(nullptr),
       nanoAvailable(false),
@@ -56,6 +57,8 @@ DoorNode::~DoorNode()
         delete loraComm;
     if (notificationManager)
         delete notificationManager;
+    if (passwordManager)
+        delete passwordManager;
     if (nano)
         delete nano;
     if (nanoSerial)
@@ -164,6 +167,18 @@ bool DoorNode::begin()
     // Initialize Notification Manager
     notificationManager = new NotificationManager();
     Serial.println("  ✓ Notification Manager initialized");
+
+    // Initialize Password Manager (stores door password in NVS)
+    passwordManager = new PasswordManager();
+    if (passwordManager->begin())
+    {
+        Serial.printf("  ✓ Password Manager initialized (using %s password)\n",
+                      passwordManager->isDefaultPassword() ? "default" : "custom");
+    }
+    else
+    {
+        Serial.println("  ✗ Password Manager initialization failed");
+    }
 
 #ifdef ENABLE_WIFI_WEB
     // Initialize WiFi and web server
@@ -319,11 +334,10 @@ void DoorNode::togglePasswordMode(bool visible)
     passwordVisible = visible;
     if (passwordVisible)
     {
-        // Ensure we have a password to show
-        if (strlen(currentPassword) == 0)
-        {
-            strncpy(currentPassword, DEFAULT_PIN, sizeof(currentPassword) - 1);
-        }
+        // Get current password from PasswordManager
+        String storedPassword = passwordManager ? passwordManager->revealPassword() : String(DEFAULT_PIN);
+        strncpy(currentPassword, storedPassword.c_str(), sizeof(currentPassword) - 1);
+        currentPassword[sizeof(currentPassword) - 1] = '\0';
 
         // CRITICAL: Set the display mode so updateDisplay() knows what to render
         displayMode = MODE_PASSWORD;
@@ -447,9 +461,12 @@ void DoorNode::updateDisplay()
                                       : 0;
         int secondsLeft = remaining / 1000;
 
+        // Get current password from PasswordManager
+        String storedPassword = passwordManager ? passwordManager->revealPassword() : String(DEFAULT_PIN);
+
         displayRenderer->renderPassword(
             ROOM_ID,
-            DEFAULT_PIN,
+            storedPassword.c_str(),
             secondsLeft,
             webServer && webServer->isConnected(),
             webServer ? webServer->getServerURL() : "");
@@ -572,7 +589,12 @@ void DoorNode::onFingerprintAuth(bool success, uint8_t id, uint8_t confidence)
         // Dismiss any active notification when fingerprint is used
         instance->dismissActiveNotification();
 
-        instance->showPassword(DEFAULT_PIN, PASSWORD_DISPLAY_DURATION);
+        // Get current password from PasswordManager
+        String storedPassword = instance->passwordManager
+            ? instance->passwordManager->revealPassword()
+            : String(DEFAULT_PIN);
+
+        instance->showPassword(storedPassword.c_str(), PASSWORD_DISPLAY_DURATION);
     }
     else
     {

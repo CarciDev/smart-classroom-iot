@@ -58,6 +58,8 @@ private:
     void handleLogout();
     void handleNotifications();
     void handleDismissNotification();
+    void handleGetPassword();
+    void handleSetPassword();
     void handleNotFound();
 
     bool getRoomData(RoomData &data, RoomState &state);

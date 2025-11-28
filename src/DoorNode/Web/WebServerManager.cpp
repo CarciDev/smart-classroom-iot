@@ -100,6 +100,10 @@ void WebServerManager::initWebServer()
                { handleList(); });
     server->on("/next-fp-id", HTTP_GET, [this]()
                { handleNextFpId(); });
+    server->on("/api/password", HTTP_GET, [this]()
+               { handleGetPassword(); });
+    server->on("/api/password", HTTP_POST, [this]()
+               { handleSetPassword(); });
     server->onNotFound([this]()
                        { handleNotFound(); });
 
@@ -436,6 +440,81 @@ void WebServerManager::handleDismissNotification()
     }
 
     server->send(200, "text/plain", "OK");
+}
+
+void WebServerManager::handleGetPassword()
+{
+    // Require admin authentication
+    if (!auth.checkAuthentication(server) || !auth.isAdmin(server))
+    {
+        server->send(403, "application/json", "{\"error\":\"Forbidden - Admin Access Only\"}");
+        return;
+    }
+
+    if (!parent || !parent->getPasswordManager())
+    {
+        server->send(500, "application/json", "{\"error\":\"Password manager not available\"}");
+        return;
+    }
+
+    // Reveal the current password (admin-only operation)
+    String currentPassword = parent->getPasswordManager()->revealPassword();
+    bool isDefault = parent->getPasswordManager()->isDefaultPassword();
+
+    String json = "{";
+    json += "\"password\":\"" + currentPassword + "\",";
+    json += "\"isDefault\":" + String(isDefault ? "true" : "false");
+    json += "}";
+
+    server->send(200, "application/json", json);
+    Serial.println("  ℹ️  Admin revealed door password via API");
+}
+
+void WebServerManager::handleSetPassword()
+{
+    // Require admin authentication
+    if (!auth.checkAuthentication(server) || !auth.isAdmin(server))
+    {
+        server->send(403, "application/json", "{\"error\":\"Forbidden - Admin Access Only\"}");
+        return;
+    }
+
+    if (!parent || !parent->getPasswordManager())
+    {
+        server->send(500, "application/json", "{\"error\":\"Password manager not available\"}");
+        return;
+    }
+
+    // Get new password from request body
+    if (!server->hasArg("password"))
+    {
+        server->send(400, "application/json", "{\"error\":\"Missing 'password' parameter\"}");
+        return;
+    }
+
+    String newPassword = server->arg("password");
+
+    // Validate and set the new password
+    if (!parent->getPasswordManager()->isValidPassword(newPassword))
+    {
+        server->send(400, "application/json", "{\"error\":\"Invalid password format. Must be exactly 6 digits (000000-999999)\"}");
+        return;
+    }
+
+    if (parent->getPasswordManager()->setPassword(newPassword))
+    {
+        String json = "{";
+        json += "\"success\":true,";
+        json += "\"message\":\"Password updated successfully\"";
+        json += "}";
+        server->send(200, "application/json", json);
+        Serial.printf("  ✓ Admin updated door password to: %s\n", newPassword.c_str());
+    }
+    else
+    {
+        server->send(500, "application/json", "{\"error\":\"Failed to save password to storage\"}");
+        Serial.println("  ✗ Failed to update door password");
+    }
 }
 
 void WebServerManager::handleNotFound() { server->send(404, "text/plain", "404"); }

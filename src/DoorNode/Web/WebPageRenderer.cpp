@@ -491,11 +491,12 @@ String WebPageRenderer::renderAdminDashboard()
     html += "<h1>👨‍💼 Admin Dashboard</h1>";
     html += "<h2>User & Fingerprint Management</h2>";
 
-    html += "<div style='display:flex;gap:10px;margin:20px 0;'>";
-    html += "<button onclick='showSection(\"firebase\")' class='btn-primary' style='flex:1;'>Firebase Users</button>";
-    html += "<button onclick='showSection(\"schedule\")' class='btn-primary' style='flex:1;background:linear-gradient(135deg,#f093fb 0%,#f5576c 100%);'>Class Schedule</button>";
-    html += "<button onclick='showSection(\"notifications\")' class='btn-primary' style='flex:1;background:linear-gradient(135deg,#FFA726 0%,#FB8C00 100%);'>📢 Notifications</button>";
-    html += "<button onclick='showSection(\"fingerprint\")' class='btn-enroll' style='flex:1;'>Fingerprint Local DB</button>";
+    html += "<div style='display:flex;gap:10px;margin:20px 0;flex-wrap:wrap;'>";
+    html += "<button onclick='showSection(\"firebase\")' class='btn-primary' style='flex:1;min-width:150px;'>Firebase Users</button>";
+    html += "<button onclick='showSection(\"schedule\")' class='btn-primary' style='flex:1;min-width:150px;background:linear-gradient(135deg,#f093fb 0%,#f5576c 100%);'>Class Schedule</button>";
+    html += "<button onclick='showSection(\"password\")' class='btn-primary' style='flex:1;min-width:150px;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);'>🔐 Door Password</button>";
+    html += "<button onclick='showSection(\"notifications\")' class='btn-primary' style='flex:1;min-width:150px;background:linear-gradient(135deg,#FFA726 0%,#FB8C00 100%);'>📢 Notifications</button>";
+    html += "<button onclick='showSection(\"fingerprint\")' class='btn-enroll' style='flex:1;min-width:150px;'>Fingerprint Local DB</button>";
     html += "</div>";
 
     // Firebase Section
@@ -520,6 +521,51 @@ String WebPageRenderer::renderAdminDashboard()
     html += "<pre style='background:#f5f5f5;padding:15px;border-radius:5px;overflow-x:auto;font-size:12px;'>";
     html += "[\n  {\n    \"dayOfWeek\": 1,    // 1=Mon, 2=Tue, ..., 7=Sun\n    \"hour\": 9,          // 0-23\n    \"minute\": 0,        // 0-59\n    \"duration\": 90,     // minutes (max 480)\n    \"courseName\": \"SOEN 422 - Embedded Systems\",  // max 31 chars\n    \"instructor\": \"Dr. Smith\"                      // max 31 chars\n  }\n]";
     html += "</pre>";
+    html += "</div>";
+    html += "</div>";
+
+    // Door Password Section
+    html += "<div id='password-section' class='hidden'>";
+    html += "<h3>🔐 Door Password Management</h3>";
+    html += "<p class='info'>The door password is stored locally on the device (ESP32 NVS). It persists across reboots and firmware updates.</p>";
+    html += "<div class='info' style='background:#fff3cd;border-color:#ffc107;color:#856404;margin-bottom:20px;'>";
+    html += "<strong>⚠️ Security Notice:</strong> Only admins can view or change the password. The password is never exposed in public endpoints.";
+    html += "</div>";
+    html += "<div style='margin:20px 0;'>";
+    html += "<h4>Current Password</h4>";
+    html += "<div style='display:flex;gap:10px;align-items:center;flex-wrap:wrap;'>";
+    html += "<div style='position:relative;flex:1;min-width:200px;'>";
+    html += "<input type='password' id='currentPassword' value='••••••' readonly style='width:100%;padding:12px;font-size:18px;letter-spacing:4px;font-weight:bold;border:2px solid #ddd;border-radius:5px;background:#f5f5f5;'>";
+    html += "<button onclick='togglePasswordVisibility()' style='position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;font-size:20px;' title='Show/Hide Password'>👁️</button>";
+    html += "</div>";
+    html += "<button onclick='loadPassword()' class='btn-primary'>🔄 Load Password</button>";
+    html += "</div>";
+    html += "<div id='password-status' style='margin-top:10px;font-size:14px;color:#666;'></div>";
+    html += "</div>";
+    html += "<div style='margin:30px 0;'>";
+    html += "<h4>Update Password</h4>";
+    html += "<div style='background:#f9f9f9;padding:20px;border-radius:8px;border:1px solid #ddd;'>";
+    html += "<div style='margin-bottom:15px;'>";
+    html += "<label style='display:block;margin-bottom:5px;font-weight:bold;'>New Password (6 digits)</label>";
+    html += "<input type='text' id='newPassword' placeholder='123456' maxlength='6' pattern='[0-9]{6}' style='width:100%;max-width:200px;padding:12px;font-size:18px;letter-spacing:4px;border:2px solid #ddd;border-radius:5px;font-family:monospace;'>";
+    html += "<small style='display:block;margin-top:5px;color:#666;'>Must be exactly 6 digits (000000-999999)</small>";
+    html += "</div>";
+    html += "<button onclick='updatePassword()' class='btn-primary' style='background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);'>💾 Update Password</button>";
+    html += "<button onclick='resetToDefault()' class='btn-delete' style='margin-left:10px;background:#FF9800;animation:none;'>🔄 Reset to Default (123456)</button>";
+    html += "</div>";
+    html += "</div>";
+    html += "<div style='margin-top:30px;padding:15px;background:#e3f2fd;border-left:4px solid #2196F3;border-radius:4px;'>";
+    html += "<h4 style='margin-top:0;color:#1976D2;'>💡 Password Requirements</h4>";
+    html += "<ul style='margin:10px 0;padding-left:20px;color:#555;'>";
+    html += "<li>Must be <strong>exactly 6 digits</strong></li>";
+    html += "<li>Valid range: 000000 to 999999</li>";
+    html += "<li>Only numeric characters (0-9)</li>";
+    html += "<li>No spaces or special characters</li>";
+    html += "</ul>";
+    html += "<p style='margin:10px 0 0 0;color:#666;font-size:14px;'>";
+    html += "✅ Valid: 123456, 000000, 654321<br>";
+    html += "❌ Invalid: 12345 (too short), 1234567 (too long), 12345a (contains letter)";
+    html += "</p>";
     html += "</div>";
     html += "</div>";
 
@@ -640,10 +686,12 @@ String WebPageRenderer::renderAdminDashboard()
     html += "function showSection(section){";
     html += "document.getElementById('firebase-section').className=section==='firebase'?'':'hidden';";
     html += "document.getElementById('schedule-section').className=section==='schedule'?'':'hidden';";
+    html += "document.getElementById('password-section').className=section==='password'?'':'hidden';";
     html += "document.getElementById('notifications-section').className=section==='notifications'?'':'hidden';";
     html += "document.getElementById('fingerprint-section').className=section==='fingerprint'?'':'hidden';";
     html += "if(section==='schedule')loadSchedule();";
     html += "if(section==='notifications')loadNotifications();";
+    html += "if(section==='password'){document.getElementById('currentPassword').value='••••••';document.getElementById('password-status').innerHTML='';}";
     html += "}";
 
     html += "function showAddUserModal(){document.getElementById('addUserModal').style.display='block';}";
@@ -1114,9 +1162,79 @@ String WebPageRenderer::renderAdminDashboard()
     html += "}";
     html += "}catch(e){alert('Error: '+e.message);}}";
 
+    // Password management functions
+    html += "let passwordRevealed=false;";
+    html += "async function loadPassword(){";
+    html += "const statusDiv=document.getElementById('password-status');";
+    html += "const pwdInput=document.getElementById('currentPassword');";
+    html += "statusDiv.innerHTML='<div class=\"spinner\" style=\"display:inline-block;width:16px;height:16px;margin-right:5px;\"></div> Loading...';";
+    html += "try{";
+    html += "const res=await fetch('/api/password');";
+    html += "if(!res.ok){";
+    html += "if(res.status===403){";
+    html += "throw new Error('Access denied. Admin privileges required.');";
+    html += "}";
+    html += "throw new Error('HTTP '+res.status);";
+    html += "}";
+    html += "const data=await res.json();";
+    html += "pwdInput.value=data.password;";
+    html += "pwdInput.type='text';";
+    html += "passwordRevealed=true;";
+    html += "const statusText=data.isDefault?'<span style=\"color:#FF9800;\">⚠️ Using default password</span>':'<span style=\"color:#4CAF50;\">✓ Custom password set</span>';";
+    html += "statusDiv.innerHTML=statusText;";
+    html += "}catch(e){";
+    html += "statusDiv.innerHTML='<span style=\"color:#F44336;\">✗ Error: '+e.message+'</span>';";
+    html += "console.error('Load password error:',e);";
+    html += "}}";
+
+    html += "function togglePasswordVisibility(){";
+    html += "const pwdInput=document.getElementById('currentPassword');";
+    html += "if(passwordRevealed){";
+    html += "pwdInput.type=pwdInput.type==='password'?'text':'password';";
+    html += "}else{";
+    html += "loadPassword();";
+    html += "}}";
+
+    html += "async function updatePassword(){";
+    html += "const newPwd=document.getElementById('newPassword').value.trim();";
+    html += "const statusDiv=document.getElementById('password-status');";
+    html += "if(!/^[0-9]{6}$/.test(newPwd)){";
+    html += "statusDiv.innerHTML='<span style=\"color:#F44336;\">✗ Invalid format. Must be exactly 6 digits.</span>';";
+    html += "return;";
+    html += "}";
+    html += "if(!confirm('Update door password to: '+newPwd+'?'))return;";
+    html += "statusDiv.innerHTML='<div class=\"spinner\" style=\"display:inline-block;width:16px;height:16px;margin-right:5px;\"></div> Updating...';";
+    html += "try{";
+    html += "const res=await fetch('/api/password',{";
+    html += "method:'POST',";
+    html += "headers:{'Content-Type':'application/x-www-form-urlencoded'},";
+    html += "body:'password='+encodeURIComponent(newPwd)";
+    html += "});";
+    html += "if(!res.ok){";
+    html += "const data=await res.json();";
+    html += "throw new Error(data.error||'HTTP '+res.status);";
+    html += "}";
+    html += "const data=await res.json();";
+    html += "statusDiv.innerHTML='<span style=\"color:#4CAF50;\">✓ '+data.message+'</span>';";
+    html += "document.getElementById('newPassword').value='';";
+    html += "document.getElementById('currentPassword').value=newPwd;";
+    html += "document.getElementById('currentPassword').type='text';";
+    html += "passwordRevealed=true;";
+    html += "alert('✓ Password updated successfully!');";
+    html += "}catch(e){";
+    html += "statusDiv.innerHTML='<span style=\"color:#F44336;\">✗ Error: '+e.message+'</span>';";
+    html += "console.error('Update password error:',e);";
+    html += "}}";
+
+    html += "async function resetToDefault(){";
+    html += "if(!confirm('Reset door password to default (123456)?'))return;";
+    html += "document.getElementById('newPassword').value='123456';";
+    html += "await updatePassword();";
+    html += "}";
+
     html += "window.onclick=function(e){";
     html += "if(e.target.className==='modal'){e.target.style.display='none';}";
-    html += "};";
+    html += "}";
     html += "</script>";
 
     html += getHTMLFooter();

@@ -18,6 +18,7 @@
 #include "../src/DoorNode/Core/LoRaComm.h"
 #include "../src/DoorNode/Utils/ComfortCalculator.h"
 #include "../src/DoorNode/Notifications/NotificationManager.h"
+#include "../src/DoorNode/Security/PasswordManager.h"
 #include "NanoController.h"
 
 // ============================================
@@ -79,6 +80,9 @@ public:
     NotificationManager* getNotificationManager() { return notificationManager; }
     void dismissActiveNotification();
 
+    // Password management (admin-only)
+    PasswordManager* getPasswordManager() { return passwordManager; }
+
     LoRaComm *getLoRa() { return loraComm; }
 
 private:
@@ -91,6 +95,7 @@ private:
     StateManager *stateManager;
     LoRaComm *loraComm;
     NotificationManager *notificationManager;
+    PasswordManager *passwordManager;
 
     // Nano controller
     HardwareSerial *nanoSerial;
