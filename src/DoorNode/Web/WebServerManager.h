@@ -56,6 +56,8 @@ private:
     void handleList();
     void handleNextFpId();
     void handleLogout();
+    void handleNotifications();
+    void handleDismissNotification();
     void handleNotFound();
 
     bool getRoomData(RoomData &data, RoomState &state);

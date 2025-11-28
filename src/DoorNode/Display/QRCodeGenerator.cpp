@@ -26,8 +26,8 @@ void QRCodeGenerator::drawQRCode(ThinkInk_270_Tricolor_Z70 *display,
     // Draw white background
     display->fillRect(x - 2, y - 2, qrSize + 4, qrSize + 4, EPD_WHITE);
 
-    // Draw RED border for visibility
-    display->drawRect(x - 2, y - 2, qrSize + 4, qrSize + 4, EPD_RED);
+    // Draw BLACK border
+    display->drawRect(x - 2, y - 2, qrSize + 4, qrSize + 4, EPD_BLACK);
 
     // Render QR code modules in BLACK
     for (uint8_t row = 0; row < qrcode.size; row++)

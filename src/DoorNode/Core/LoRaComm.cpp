@@ -276,6 +276,40 @@ bool LoRaComm::checkMessages(WeatherPacket &packet)
     return false;
 }
 
+bool LoRaComm::checkNotifications(NotificationPacket &packet)
+{
+    if (currentMode != MODE_WEATHER_P2P || !packetReceived)
+        return false;
+
+    // Check packet length first to determine type without consuming the buffer
+    // WeatherPacket = 20 bytes, NotificationPacket = 87 bytes
+    size_t packetLength = radio->getPacketLength();
+
+    // If it's not the right size for a notification, leave it for checkMessages
+    if (packetLength != sizeof(NotificationPacket))
+    {
+        return false;  // Don't consume flag, let checkMessages handle it
+    }
+
+    // It's a notification packet - consume the flag and read the data
+    packetReceived = false;
+    int state = radio->readData((uint8_t *)&packet, sizeof(NotificationPacket));
+
+    if (state == RADIOLIB_ERR_NONE)
+    {
+        // Verify it's actually a notification packet type
+        if (packet.packetType == PKT_TYPE_ALERT)
+        {
+            radio->startReceive();
+            return true;
+        }
+    }
+
+    // Failed to read or wrong packet type - restart receive
+    radio->startReceive();
+    return false;
+}
+
 int LoRaComm::getAuthStatus()
 {
     int res = authResult;

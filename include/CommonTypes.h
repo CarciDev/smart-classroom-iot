@@ -51,11 +51,48 @@ enum DisplayMode
 // Room State (based on received data)
 enum RoomState
 {
-    STATE_AVAILABLE,  // Blue LED - Room vacant, comfortable
-    STATE_IN_SESSION, // Purple LED - Class in progress
-    STATE_WARNING,    // Yellow LED - Uncomfortable conditions
-    STATE_ALERT,      // Red/Orange flashing - Alert condition
+    STATE_AVAILABLE,  // Room vacant
+    STATE_IN_SESSION, // Class in progress
+    STATE_OCCUPIED,   // Room occupied
     STATE_NO_SIGNAL   // No data received
+};
+
+// LED Mode - General purpose LED control (not tied to comfort)
+enum LEDMode
+{
+    LED_OFF,           // LED off
+    LED_SOLID,         // Solid color
+    LED_BLINK_SLOW,    // Slow blink (1 second interval)
+    LED_BLINK_FAST,    // Fast blink (250ms interval)
+    LED_BLINK_MEDIUM,  // Medium blink (500ms interval)
+    LED_FLASH_MULTI    // Multi-color flash (for alerts)
+};
+
+// Notification Types for LoRa notifications
+enum NotificationType
+{
+    NOTIF_WARNING = 0, // Yellow LED
+    NOTIF_ALERT = 1    // Flashing Red/Orange/White
+};
+
+// Notification Packet (sent from external LoRa devices)
+struct NotificationPacket
+{
+    uint8_t packetType;         // Must be PKT_TYPE_ALERT (1)
+    uint8_t notificationType;   // NotificationType enum
+    char password[16];          // Authentication password
+    char message[64];           // Notification message
+    uint32_t timestamp;         // Timestamp
+    uint8_t checksum;           // Packet validation
+} __attribute__((packed));
+
+// Notification Log Entry (stored in memory)
+struct NotificationLog
+{
+    NotificationType type;
+    char message[64];
+    unsigned long timestamp;
+    bool active;  // Whether notification is currently displayed
 };
 
 #endif // COMMON_TYPES_H

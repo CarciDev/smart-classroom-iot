@@ -179,6 +179,16 @@ void processCommand(char *cmd)
         Serial.println(timeStr);
     }
 
+    // Get Unix timestamp: TIME:UNIX
+    else if (strcmp(cmd, "TIME:UNIX") == 0)
+    {
+        DateTime now = rtc.now();
+        unsigned long unixTime = now.unixtime();
+        char response[32];
+        sprintf(response, "UNIX:%lu", unixTime);
+        Serial.println(response);
+    }
+
     // Set time: TIME:SET,UNIX_TIMESTAMP
     else if (strncmp(cmd, "TIME:SET,", 9) == 0)
     {

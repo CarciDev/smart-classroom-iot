@@ -84,6 +84,10 @@ void WebServerManager::initWebServer()
                { handleAuthCheck(); });
     server->on("/logout", HTTP_POST, [this]()
                { handleLogout(); });
+    server->on("/notifications", HTTP_GET, [this]()
+               { handleNotifications(); });
+    server->on("/dismiss-notification", HTTP_POST, [this]()
+               { handleDismissNotification(); });
     server->on("/toggle", HTTP_POST, [this]()
                { handleToggle(); });
     server->on("/enroll", HTTP_POST, [this]()
@@ -381,6 +385,57 @@ void WebServerManager::handleNextFpId()
         String response = "{\"nextId\":" + String(nextId) + "}";
         server->send(200, "application/json", response);
     }
+}
+
+void WebServerManager::handleNotifications()
+{
+    if (!auth.checkAuthentication(server) || !auth.isAdmin(server))
+    {
+        server->send(403, "application/json", "{\"error\": \"Forbidden - Admin Access Only\"}");
+        return;
+    }
+
+    if (!parent || !parent->getNotificationManager())
+    {
+        server->send(500, "application/json", "{\"error\": \"Notification manager not available\"}");
+        return;
+    }
+
+    // Get all logs from notification manager
+    NotificationLog logs[20];
+    int logCount = parent->getNotificationManager()->getAllLogs(logs, 20);
+
+    // Build JSON response
+    String json = "{\"logs\":[";
+    for (int i = 0; i < logCount; i++)
+    {
+        if (i > 0) json += ",";
+        json += "{";
+        json += "\"type\":" + String(logs[i].type) + ",";
+        json += "\"message\":\"" + String(logs[i].message) + "\",";
+        json += "\"timestamp\":" + String(logs[i].timestamp) + ",";
+        json += "\"active\":" + String(logs[i].active ? "true" : "false");
+        json += "}";
+    }
+    json += "]}";
+
+    server->send(200, "application/json", json);
+}
+
+void WebServerManager::handleDismissNotification()
+{
+    if (!auth.checkAuthentication(server) || !auth.isAdmin(server))
+    {
+        server->send(403, "text/plain", "Forbidden - Admin Access Only");
+        return;
+    }
+
+    if (parent)
+    {
+        parent->dismissActiveNotification();
+    }
+
+    server->send(200, "text/plain", "OK");
 }
 
 void WebServerManager::handleNotFound() { server->send(404, "text/plain", "404"); }

@@ -18,19 +18,28 @@ void StatusDisplay::render(const RoomData &data)
     Serial.println("  📋 Rendering: STATUS mode");
 
     drawHeader(data.roomId);
-    drawOccupancy(data.currentOccupancy, data.maxOccupancy);
-    drawComfort(data.comfortScore, data.comfortLevel);
-    drawEnvironment(data.temperature, data.humidity);
-    drawNextClass(data.nextClass);
-    drawFooter(data.doorOpen, data.dataAge);
 
-    // QR code bottom right
+    // Draw QR code in top-left (drawn early so text can be layered on top if needed)
     if (data.wifiConnected)
     {
-        int qrSize = QRCodeGenerator::getQRCodeSize(data.webServerURL.c_str());
-        QRCodeGenerator::drawQRCode(display, 264 - qrSize - 10, 172 - qrSize - 10,
-                                    data.webServerURL.c_str());
+        drawQRCodeGrid(data.webServerURL.c_str());
     }
+
+    drawOccupancy(data.currentOccupancy, data.maxOccupancy);
+    drawComfort(data.comfortScore, data.comfortLevel);
+
+    // Show notification message if available, otherwise show environment
+    if (data.notificationMessage != nullptr && strlen(data.notificationMessage) > 0)
+    {
+        drawNotificationMessage(data.notificationMessage);
+    }
+    else
+    {
+        drawEnvironment(data.temperature, data.humidity);
+    }
+
+    drawNextClass(data.nextClass);
+    drawFooter(data.doorOpen, data.dataAge);
 }
 
 void StatusDisplay::drawHeader(const char *roomId)
@@ -46,6 +55,15 @@ void StatusDisplay::drawHeader(const char *roomId)
 
     DisplayUtils::centerText(display, "ROOM STATUS", 4, 1, EPD_BLACK);
     DisplayUtils::drawDivider(display, 15);
+}
+
+void StatusDisplay::drawQRCodeGrid(const char *url)
+{
+    // Draw single QR code in top-left corner
+    int qrX = 10;
+    int qrY = 25;  // Below header divider, aligned with OCCUPANCY section
+
+    QRCodeGenerator::drawQRCode(display, qrX, qrY, url);
 }
 
 void StatusDisplay::drawOccupancy(int current, int max)
@@ -97,6 +115,27 @@ void StatusDisplay::drawEnvironment(float temp, float humidity)
     display->print("%");
 }
 
+void StatusDisplay::drawNotificationMessage(const char *message)
+{
+    DisplayUtils::drawDivider(display, 102);
+
+    display->setTextSize(1);
+    display->setTextColor(EPD_RED);
+    display->setCursor(10, 110);
+    display->print("NOTIFICATION:");
+
+    // Draw message in slightly larger text
+    display->setTextSize(1);
+    display->setTextColor(EPD_BLACK);
+    display->setCursor(20, 122);
+
+    // Truncate message if too long (display width ~45 chars at size 1)
+    char truncated[46];
+    strncpy(truncated, message, 45);
+    truncated[45] = '\0';
+    display->print(truncated);
+}
+
 void StatusDisplay::drawNextClass(const char *nextClass)
 {
     DisplayUtils::drawDivider(display, 140);
@@ -104,7 +143,7 @@ void StatusDisplay::drawNextClass(const char *nextClass)
     display->setTextSize(1);
     display->setTextColor(EPD_BLACK);
     display->setCursor(10, 148);
-    display->print("NEXT CLASS");
+    display->print("NEXT CLASS:");
 
     display->setCursor(10, 160);
     display->print(nextClass);
@@ -121,7 +160,7 @@ void StatusDisplay::drawFooter(bool doorOpen, unsigned long dataAge)
     display->setCursor(10, 180);
     display->print(doorOpen ? "[DOOR: OPEN]" : "[DOOR: CLOSED]");
 
-    // Data age (right)
+    // Data age (right-aligned)
     char ageStr[32];
     if (dataAge == 0)
     {

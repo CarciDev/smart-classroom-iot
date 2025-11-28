@@ -66,6 +66,21 @@ public:
     }
 
     /**
+     * Get Unix timestamp from RTC
+     * @return Unix timestamp (seconds since 1970) or 0 if failed
+     */
+    unsigned long getUnixTime()
+    {
+        nanoSerial->print("TIME:UNIX\n");
+        String response = readResponse(1000);
+        if (response.startsWith("UNIX:"))
+        {
+            return strtoul(response.c_str() + 5, NULL, 10);
+        }
+        return 0;
+    }
+
+    /**
      * Set RTC time
      * @param timestamp Unix timestamp
      */

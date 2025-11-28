@@ -130,15 +130,10 @@ String WebPageRenderer::getAvailabilityBadge(RoomState state)
         badgeIcon = "📚";
         badgeText = "In Session";
         break;
-    case STATE_WARNING:
-        badgeClass = "warning";
-        badgeIcon = "⚠";
-        badgeText = "Warning";
-        break;
-    case STATE_ALERT:
-        badgeClass = "alert";
-        badgeIcon = "🚨";
-        badgeText = "Alert";
+    case STATE_OCCUPIED:
+        badgeClass = "occupied";
+        badgeIcon = "👤";
+        badgeText = "Occupied";
         break;
     case STATE_NO_SIGNAL:
         badgeClass = "no-signal";
@@ -173,13 +168,9 @@ String WebPageRenderer::getRoomStatusBadge(RoomState state)
         statusClass = "in-session";
         statusText = "📚 Class in Session";
         break;
-    case STATE_WARNING:
-        statusClass = "warning";
-        statusText = "⚠ Warning - Uncomfortable";
-        break;
-    case STATE_ALERT:
-        statusClass = "alert";
-        statusText = "🚨 Alert - Poor Conditions";
+    case STATE_OCCUPIED:
+        statusClass = "occupied";
+        statusText = "👤 Occupied";
         break;
     case STATE_NO_SIGNAL:
         statusClass = "no-signal";
@@ -503,6 +494,7 @@ String WebPageRenderer::renderAdminDashboard()
     html += "<div style='display:flex;gap:10px;margin:20px 0;'>";
     html += "<button onclick='showSection(\"firebase\")' class='btn-primary' style='flex:1;'>Firebase Users</button>";
     html += "<button onclick='showSection(\"schedule\")' class='btn-primary' style='flex:1;background:linear-gradient(135deg,#f093fb 0%,#f5576c 100%);'>Class Schedule</button>";
+    html += "<button onclick='showSection(\"notifications\")' class='btn-primary' style='flex:1;background:linear-gradient(135deg,#FFA726 0%,#FB8C00 100%);'>📢 Notifications</button>";
     html += "<button onclick='showSection(\"fingerprint\")' class='btn-enroll' style='flex:1;'>Fingerprint Local DB</button>";
     html += "</div>";
 
@@ -529,6 +521,15 @@ String WebPageRenderer::renderAdminDashboard()
     html += "[\n  {\n    \"dayOfWeek\": 1,    // 1=Mon, 2=Tue, ..., 7=Sun\n    \"hour\": 9,          // 0-23\n    \"minute\": 0,        // 0-59\n    \"duration\": 90,     // minutes (max 480)\n    \"courseName\": \"SOEN 422 - Embedded Systems\",  // max 31 chars\n    \"instructor\": \"Dr. Smith\"                      // max 31 chars\n  }\n]";
     html += "</pre>";
     html += "</div>";
+    html += "</div>";
+
+    // Notifications Section
+    html += "<div id='notifications-section' class='hidden'>";
+    html += "<h3>📢 LoRa Notification Logs</h3>";
+    html += "<p class='info'>View notification messages received from nearby LoRa devices. Maximum 20 unique logs are stored.</p>";
+    html += "<button onclick='loadNotifications()' class='btn-primary'>🔄 Refresh Logs</button>";
+    html += "<button onclick='dismissNotification()' class='btn-delete' style='background:#FF5722;'>✖️ Dismiss Active Notification</button>";
+    html += "<div id='notifications-list' style='margin-top:20px;'></div>";
     html += "</div>";
 
     // Fingerprint Section
@@ -639,8 +640,10 @@ String WebPageRenderer::renderAdminDashboard()
     html += "function showSection(section){";
     html += "document.getElementById('firebase-section').className=section==='firebase'?'':'hidden';";
     html += "document.getElementById('schedule-section').className=section==='schedule'?'':'hidden';";
+    html += "document.getElementById('notifications-section').className=section==='notifications'?'':'hidden';";
     html += "document.getElementById('fingerprint-section').className=section==='fingerprint'?'':'hidden';";
     html += "if(section==='schedule')loadSchedule();";
+    html += "if(section==='notifications')loadNotifications();";
     html += "}";
 
     html += "function showAddUserModal(){document.getElementById('addUserModal').style.display='block';}";
@@ -1064,6 +1067,51 @@ String WebPageRenderer::renderAdminDashboard()
     html += "}";
     html += "alert('✓ All fingerprints deleted from sensor and Firebase!');";
     html += "loadUsers();";
+    html += "}catch(e){alert('Error: '+e.message);}}";
+
+    // Notification functions
+    html += "async function loadNotifications(){";
+    html += "const notifList=document.getElementById('notifications-list');";
+    html += "notifList.innerHTML='<div class=\"spinner\"></div>';";
+    html += "try{";
+    html += "const res=await fetch('/notifications');";
+    html += "if(!res.ok)throw new Error('HTTP '+res.status);";
+    html += "const data=await res.json();";
+    html += "if(!data.logs||data.logs.length===0){";
+    html += "notifList.innerHTML='<p style=\"color:#999;text-align:center;padding:20px;\">No notification logs yet</p>';";
+    html += "return;";
+    html += "}";
+    html += "let html='<div style=\"margin-top:10px;\">';";
+    html += "data.logs.forEach((log,idx)=>{";
+    html += "const typeColor=log.type===0?'#FFA726':'#F44336';";
+    html += "const typeName=log.type===0?'WARNING':'ALERT';";
+    html += "const activeTag=log.active?'<span style=\"background:#4CAF50;color:white;padding:3px 8px;border-radius:3px;font-size:0.8em;margin-left:10px;\">ACTIVE</span>':'';";
+    html += "const timeStr=new Date(log.timestamp).toLocaleString();";
+    html += "html+=`<div style=\"padding:15px;margin:10px 0;background:${log.active?'#FFF3E0':'#f9f9f9'};border-left:4px solid ${typeColor};border-radius:5px;box-shadow:0 2px 4px rgba(0,0,0,0.1);\">`;";
+    html += "html+=`<div style=\"display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;\">`;";
+    html += "html+=`<strong style=\"color:${typeColor};\">${typeName}</strong>${activeTag}`;";
+    html += "html+=`</div>`;";
+    html += "html+=`<div style=\"color:#333;margin:8px 0;font-size:1.05em;\">${log.message}</div>`;";
+    html += "html+=`<div style=\"color:#999;font-size:0.85em;\">${timeStr}</div>`;";
+    html += "html+=`</div>`;";
+    html += "});";
+    html += "html+='</div>';";
+    html += "notifList.innerHTML=html;";
+    html += "}catch(e){";
+    html += "console.error('Load notifications error:',e);";
+    html += "notifList.innerHTML='<div class=\"error\">Error loading notifications: '+e.message+'</div>';";
+    html += "}}";
+
+    html += "async function dismissNotification(){";
+    html += "if(!confirm('Dismiss the active notification?'))return;";
+    html += "try{";
+    html += "const res=await fetch('/dismiss-notification',{method:'POST'});";
+    html += "if(res.ok){";
+    html += "alert('✓ Notification dismissed');";
+    html += "loadNotifications();";
+    html += "}else{";
+    html += "alert('Error dismissing notification');";
+    html += "}";
     html += "}catch(e){alert('Error: '+e.message);}}";
 
     html += "window.onclick=function(e){";

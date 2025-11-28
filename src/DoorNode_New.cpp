@@ -6,6 +6,7 @@
  */
 
 #include "../include/DoorNode.h"
+#include <stddef.h>  // For offsetof macro
 
 // Static members
 DoorNode *DoorNode::instance = nullptr;
@@ -18,6 +19,7 @@ DoorNode::DoorNode()
       scheduler(nullptr),
       stateManager(nullptr),
       loraComm(nullptr),
+      notificationManager(nullptr),
       nanoSerial(nullptr),
       nano(nullptr),
       nanoAvailable(false),
@@ -52,6 +54,8 @@ DoorNode::~DoorNode()
         delete stateManager;
     if (loraComm)
         delete loraComm;
+    if (notificationManager)
+        delete notificationManager;
     if (nano)
         delete nano;
     if (nanoSerial)
@@ -157,6 +161,10 @@ bool DoorNode::begin()
         Serial.println("  ✓ LoRa ready - listening for STATUS packets");
     }
 
+    // Initialize Notification Manager
+    notificationManager = new NotificationManager();
+    Serial.println("  ✓ Notification Manager initialized");
+
 #ifdef ENABLE_WIFI_WEB
     // Initialize WiFi and web server
     webServer = new WebServerManager(this);
@@ -229,10 +237,15 @@ void DoorNode::update()
         }
     }
 
-    // 6. Check LoRa Messages (Weather Station Data)
+    // 6. Check LoRa Notifications (must be checked BEFORE weather messages)
+    // This is because checkNotifications() peeks at the packet without consuming
+    // the interrupt flag, while checkMessages() consumes it immediately
+    checkLoRaNotifications();
+
+    // 7. Check LoRa Messages (Weather Station Data)
     checkLoRaMessages();
 
-    // 7. Periodic Maintenance (Keep alive check)
+    // 8. Periodic Maintenance (Keep alive check)
     if (now - lastLoRaCheck >= LORA_CHECK_INTERVAL)
     {
         lastLoRaCheck = now;
@@ -244,12 +257,18 @@ void DoorNode::update()
         }
     }
 
-    // 8. Update LED Status (Nano)
+    // 9. Update LED Status (Nano) with notification override
     if (stateManager && nanoAvailable)
     {
         currentRoomState = stateManager->determineRoomState(
-            currentOccupancy, comfortScore, lastPacketTime);
-        stateManager->updateStatusLED(currentRoomState);
+            currentOccupancy, lastPacketTime);
+
+        // Check for active notification and override LED if present
+        NotificationLog* activeNotif = notificationManager ? notificationManager->getActiveNotification() : nullptr;
+        stateManager->updateStatusLED(currentRoomState, activeNotif);
+
+        // Update LED blinking patterns (call every loop iteration)
+        stateManager->updateLED();
     }
 }
 
@@ -358,10 +377,8 @@ void DoorNode::getNextClass(char *buffer, size_t bufferSize) const
 
 RoomState DoorNode::getRoomState() const
 {
-    uint8_t comfortScoreValue = getComfortScore();
     return stateManager->determineRoomState(
         currentOccupancy,
-        comfortScoreValue,
         lastPacketTime);
 }
 
@@ -466,6 +483,10 @@ void DoorNode::updateDisplay()
         data.wifiConnected = webServer && webServer->isConnected();
         data.webServerURL = webServer ? webServer->getServerURL() : "";
 
+        // Add active notification message if present
+        NotificationLog* activeNotif = notificationManager ? notificationManager->getActiveNotification() : nullptr;
+        data.notificationMessage = (activeNotif != nullptr) ? activeNotif->message : nullptr;
+
         displayRenderer->renderStatus(data);
     }
 
@@ -563,10 +584,95 @@ void DoorNode::onFingerprintAuth(bool success, uint8_t id, uint8_t confidence)
     if (success)
     {
         Serial.printf("✓ Authentication successful - ID #%d\n", id);
+
+        // Dismiss any active notification when fingerprint is used
+        instance->dismissActiveNotification();
+
         instance->showPassword(DEFAULT_PIN, PASSWORD_DISPLAY_DURATION);
     }
     else
     {
         Serial.println("✗ Authentication failed");
     }
+}
+
+void DoorNode::checkLoRaNotifications()
+{
+    if (!loraComm || !loraComm->isReady() || !notificationManager)
+        return;
+
+    NotificationPacket packet;
+    if (loraComm->checkNotifications(packet))
+    {
+        Serial.println("\n📢 Received LoRa Notification packet");
+        Serial.println("═══════════════════════════════════════");
+        Serial.printf("  Type: %s\n", packet.notificationType == NOTIF_WARNING ? "WARNING" : "ALERT");
+        Serial.printf("  Message: %s\n", packet.message);
+        Serial.println("═══════════════════════════════════════\n");
+
+        // Replace packet timestamp with RTC time (guest devices don't have RTC)
+        if (nanoAvailable && nano)
+        {
+            unsigned long rtcTime = nano->getUnixTime();
+            if (rtcTime > 0)
+            {
+                packet.timestamp = rtcTime;
+                Serial.printf("  ℹ️  Timestamp updated to RTC time: %lu\n", rtcTime);
+            }
+            else
+            {
+                Serial.println("  ⚠️  RTC time unavailable, using millis()");
+                packet.timestamp = millis() / 1000;  // Convert millis to seconds
+            }
+        }
+        else
+        {
+            // No RTC available, use millis() as fallback
+            packet.timestamp = millis() / 1000;
+        }
+
+        // Recalculate checksum after modifying timestamp
+        uint8_t newChecksum = 0;
+        const uint8_t* data = (const uint8_t*)&packet;
+        size_t checksumOffset = offsetof(NotificationPacket, checksum);
+        for (size_t i = 0; i < checksumOffset; i++)
+        {
+            newChecksum ^= data[i];
+        }
+        packet.checksum = newChecksum;
+        Serial.printf("  ℹ️  Checksum recalculated: 0x%02X\n", newChecksum);
+
+        // Add to notification manager (validates password and checksum)
+        if (notificationManager->addNotification(packet))
+        {
+            Serial.println("  ✅ Notification added successfully");
+
+            // Update display if not showing password
+            if (!passwordVisible && displayRenderer)
+            {
+                Serial.println("  → Updating display with notification message...");
+                updateDisplay();
+            }
+        }
+        else
+        {
+            Serial.println("  ❌ Notification rejected (invalid password or checksum)");
+        }
+    }
+}
+
+void DoorNode::dismissActiveNotification()
+{
+    if (!notificationManager)
+        return;
+
+    notificationManager->dismissActiveNotification();
+
+    // Update display to remove notification message
+    if (!passwordVisible && displayRenderer)
+    {
+        updateDisplay();
+    }
+
+    Serial.println("  ✅ Active notification dismissed");
 }

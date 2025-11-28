@@ -27,6 +27,7 @@ struct RoomData
     bool wifiConnected;
     bool passwordVisible;
     String webServerURL;
+    const char *notificationMessage;  // Latest notification message (nullptr if none)
 };
 
 class StatusDisplay
@@ -41,10 +42,12 @@ private:
     ThinkInk_270_Tricolor_Z70 *display;
 
     void drawHeader(const char *roomId);
+    void drawQRCodeGrid(const char *url);
     void drawOccupancy(int current, int max);
     void drawComfort(int score, const char *level);
     void drawEnvironment(float temp, float humidity);
     void drawNextClass(const char *nextClass);
+    void drawNotificationMessage(const char *message);
     void drawFooter(bool doorOpen, unsigned long dataAge);
 };
 

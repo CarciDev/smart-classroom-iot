@@ -17,6 +17,7 @@
 #include "../src/DoorNode/Schedule/StateManager.h"
 #include "../src/DoorNode/Core/LoRaComm.h"
 #include "../src/DoorNode/Utils/ComfortCalculator.h"
+#include "../src/DoorNode/Notifications/NotificationManager.h"
 #include "NanoController.h"
 
 // ============================================
@@ -74,6 +75,10 @@ public:
     String listFingerprints();
     uint8_t getNextAvailableFingerprintId();
 
+    // Notification management
+    NotificationManager* getNotificationManager() { return notificationManager; }
+    void dismissActiveNotification();
+
     LoRaComm *getLoRa() { return loraComm; }
 
 private:
@@ -85,6 +90,7 @@ private:
     ScheduleManager *scheduler;
     StateManager *stateManager;
     LoRaComm *loraComm;
+    NotificationManager *notificationManager;
 
     // Nano controller
     HardwareSerial *nanoSerial;
@@ -114,6 +120,7 @@ private:
     void checkPasswordTimeout();
     void checkPeriodicDisplayUpdate();
     void checkLoRaMessages();
+    void checkLoRaNotifications();
 
     // Authentication callback
     static void onFingerprintAuth(bool success, uint8_t id, uint8_t confidence);

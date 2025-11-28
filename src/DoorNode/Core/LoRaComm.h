@@ -45,6 +45,9 @@ public:
     // Weather Station (P2P)
     bool checkMessages(WeatherPacket &packet);
 
+    // Notification System (P2P)
+    bool checkNotifications(NotificationPacket &packet);
+
     // Authentication (LoRaWAN)
     void requestAuth(String username, String password);
     int getAuthStatus(); // 0=Pending, 1=Success, 2=Failed
