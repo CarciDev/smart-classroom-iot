@@ -182,12 +182,16 @@ void ScheduleManager::getNextClass(char *buffer, size_t bufferSize)
 
     uint16_t currentMinutes = hour * 60 + minute;
 
-    // Find next class (simplified - assumes Monday=1)
+    // Find next class (check same day first, then future days)
     ScheduleEntry *nextClass = nullptr;
     int minDiff = INT_MAX;
 
     for (int i = 0; i < scheduleCount; i++)
     {
+        // Only check classes on the same day of week
+        if (schedule[i].dayOfWeek != day)
+            continue;
+
         uint16_t classMinutes = schedule[i].hour * 60 + schedule[i].minute;
         int diff = classMinutes - currentMinutes;
 
@@ -227,6 +231,10 @@ bool ScheduleManager::isClassInSession()
     // Check if any class is in session
     for (int i = 0; i < scheduleCount; i++)
     {
+        // Check if day matches (schedule uses 1=Mon, 7=Sun)
+        if (schedule[i].dayOfWeek != day)
+            continue;
+
         uint16_t classStart = schedule[i].hour * 60 + schedule[i].minute;
         uint16_t classEnd = classStart + schedule[i].duration;
 
@@ -247,7 +255,24 @@ bool ScheduleManager::parseNanoTime(const char *timeStr, int &hour, int &minute,
     if (sscanf(timeStr, "%d-%d-%d %d:%d:%d",
                &year, &month, &dayOfMonth, &hour, &minute, &second) == 6)
     {
-        day = 1; // Simplified - assume Monday
+        // Calculate day of week using Zeller's congruence
+        // Adjust month (Jan=13, Feb=14 of previous year for algorithm)
+        int m = month;
+        int y = year;
+        if (month < 3)
+        {
+            m += 12;
+            y -= 1;
+        }
+
+        // Zeller's formula
+        int K = y % 100;             // Year of century
+        int J = y / 100;             // Zero-based century
+        int h = (dayOfMonth + (13 * (m + 1)) / 5 + K + K / 4 + J / 4 - 2 * J) % 7;
+
+        // Convert from Zeller's (0=Sat, 1=Sun, 2=Mon...) to our format (1=Mon, 7=Sun)
+        day = ((h + 5) % 7) + 1;
+
         return true;
     }
 

@@ -175,7 +175,7 @@ bool DoorNode::begin()
 #endif
 
     // Set initial state with mock data
-    currentOccupancy = 5;
+    currentOccupancy = 0;  // Occupancy not implemented yet
     comfortScore = 85;
     temperature = 22.5;
     humidity = 45.0;
@@ -483,9 +483,9 @@ void DoorNode::updateDisplay()
         data.wifiConnected = webServer && webServer->isConnected();
         data.webServerURL = webServer ? webServer->getServerURL() : "";
 
-        // Add active notification message if present
-        NotificationLog* activeNotif = notificationManager ? notificationManager->getActiveNotification() : nullptr;
-        data.notificationMessage = (activeNotif != nullptr) ? activeNotif->message : nullptr;
+        // Add latest notification message for display (shows newest message)
+        NotificationLog* latestNotif = notificationManager ? notificationManager->getLatestNotification() : nullptr;
+        data.notificationMessage = (latestNotif != nullptr) ? latestNotif->message : nullptr;
 
         displayRenderer->renderStatus(data);
     }
@@ -533,24 +533,8 @@ void DoorNode::checkLoRaMessages()
         humidity = packet.humidity;         // Averaged humidity (%)
         comfortScore = packet.comfortScore; // Pre-calculated comfort score (0-100)
 
-        // Map motion events to estimated occupancy
-        // Motion count = events in last 15 minutes
-        if (packet.motionCount == 0)
-        {
-            currentOccupancy = 0; // Room empty
-        }
-        else if (packet.motionCount <= 5)
-        {
-            currentOccupancy = random(1, 8); // Low activity: 1-7 people
-        }
-        else if (packet.motionCount <= 15)
-        {
-            currentOccupancy = random(8, 16); // Medium activity: 8-15 people
-        }
-        else
-        {
-            currentOccupancy = random(16, 21); // High activity: 16-20 people
-        }
+        // Occupancy detection not implemented yet
+        currentOccupancy = 0;
 
         lastPacketTime = millis();
         comfortLevel = ComfortCalculator::getComfortLevel(comfortScore);
@@ -611,9 +595,11 @@ void DoorNode::checkLoRaNotifications()
         Serial.println("═══════════════════════════════════════\n");
 
         // Replace packet timestamp with RTC time (guest devices don't have RTC)
+        Serial.printf("  [DEBUG] nanoAvailable: %d, nano: %p\n", nanoAvailable, nano);
         if (nanoAvailable && nano)
         {
             unsigned long rtcTime = nano->getUnixTime();
+            Serial.printf("  [DEBUG] RTC returned: %lu\n", rtcTime);
             if (rtcTime > 0)
             {
                 packet.timestamp = rtcTime;
@@ -621,13 +607,14 @@ void DoorNode::checkLoRaNotifications()
             }
             else
             {
-                Serial.println("  ⚠️  RTC time unavailable, using millis()");
+                Serial.println("  ⚠️  RTC time unavailable (returned 0), using millis()");
                 packet.timestamp = millis() / 1000;  // Convert millis to seconds
             }
         }
         else
         {
             // No RTC available, use millis() as fallback
+            Serial.println("  ⚠️  Arduino Nano not available, using millis() fallback");
             packet.timestamp = millis() / 1000;
         }
 

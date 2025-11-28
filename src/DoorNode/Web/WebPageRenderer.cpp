@@ -1086,7 +1086,7 @@ String WebPageRenderer::renderAdminDashboard()
     html += "const typeColor=log.type===0?'#FFA726':'#F44336';";
     html += "const typeName=log.type===0?'WARNING':'ALERT';";
     html += "const activeTag=log.active?'<span style=\"background:#4CAF50;color:white;padding:3px 8px;border-radius:3px;font-size:0.8em;margin-left:10px;\">ACTIVE</span>':'';";
-    html += "const timeStr=new Date(log.timestamp).toLocaleString();";
+    html += "const timeStr=new Date(log.timestamp*1000).toLocaleString();";
     html += "html+=`<div style=\"padding:15px;margin:10px 0;background:${log.active?'#FFF3E0':'#f9f9f9'};border-left:4px solid ${typeColor};border-radius:5px;box-shadow:0 2px 4px rgba(0,0,0,0.1);\">`;";
     html += "html+=`<div style=\"display:flex;align-items:center;justify-content:space-between;margin-bottom:5px;\">`;";
     html += "html+=`<strong style=\"color:${typeColor};\">${typeName}</strong>${activeTag}`;";

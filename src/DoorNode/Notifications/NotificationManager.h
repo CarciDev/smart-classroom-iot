@@ -22,8 +22,11 @@ public:
     // Add a new notification (returns false if password invalid)
     bool addNotification(const NotificationPacket &packet);
 
-    // Get currently active notification (nullptr if none)
+    // Get currently active notification for LED control (nullptr if none)
     NotificationLog* getActiveNotification();
+
+    // Get latest notification for display (nullptr if none)
+    NotificationLog* getLatestNotification();
 
     // Dismiss active notification (called when admin uses fingerprint)
     void dismissActiveNotification();
@@ -37,7 +40,8 @@ public:
 private:
     NotificationLog logs[MAX_NOTIFICATION_LOGS];
     int logCount;
-    int activeNotificationIndex;
+    int activeNotificationIndex;  // For LED control (priority-based)
+    int latestNotificationIndex;  // For display (always newest)
 
     // Validate notification packet
     bool validatePassword(const char* password);

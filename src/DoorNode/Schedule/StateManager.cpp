@@ -213,8 +213,8 @@ void StateManager::updateNotificationLED(NotificationType type)
     switch (type)
     {
     case NOTIF_WARNING:
-        // Solid yellow for warning
-        setLED(LED_SOLID, 255, 255, 0);
+        // Medium blink yellow for warning
+        setLED(LED_BLINK_MEDIUM, 255, 255, 0);
         break;
 
     case NOTIF_ALERT:

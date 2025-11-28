@@ -47,6 +47,7 @@
  *   PONG
  */
 
+#include <Arduino.h>
 #include <Wire.h>
 #include <RTClib.h>
 
@@ -73,6 +74,9 @@ uint8_t cmdIndex = 0;
 uint8_t currentRed = 0;
 uint8_t currentGreen = 0;
 uint8_t currentBlue = 0;
+
+void setRGB(uint8_t r, uint8_t g, uint8_t b);
+void processCommand(char *cmd);
 
 void setup()
 {
@@ -173,6 +177,16 @@ void processCommand(char *cmd)
                 now.year(), now.month(), now.day(),
                 now.hour(), now.minute(), now.second());
         Serial.println(timeStr);
+    }
+
+    // Get Unix timestamp: TIME:UNIX
+    else if (strcmp(cmd, "TIME:UNIX") == 0)
+    {
+        DateTime now = rtc.now();
+        unsigned long unixTime = now.unixtime();
+        char response[32];
+        sprintf(response, "UNIX:%lu", unixTime);
+        Serial.println(response);
     }
 
     // Set time: TIME:SET,UNIX_TIMESTAMP

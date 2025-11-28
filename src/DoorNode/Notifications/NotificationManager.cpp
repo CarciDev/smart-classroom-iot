@@ -7,7 +7,7 @@
 #include "NotificationManager.h"
 
 NotificationManager::NotificationManager()
-    : logCount(0), activeNotificationIndex(-1)
+    : logCount(0), activeNotificationIndex(-1), latestNotificationIndex(-1)
 {
     // Initialize all logs as inactive
     for (int i = 0; i < MAX_NOTIFICATION_LOGS; i++)
@@ -77,18 +77,41 @@ bool NotificationManager::addNotification(const NotificationPacket &packet)
     if (duplicateIndex >= 0)
     {
         Serial.println("  [NotifMgr] ⚠️  Duplicate message, updating existing log");
-        // Update timestamp and type, and set as active
-        logs[duplicateIndex].timestamp = packet.timestamp;  // Use packet timestamp (RTC time)
+        // Update timestamp and type
+        logs[duplicateIndex].timestamp = packet.timestamp;
         logs[duplicateIndex].type = (NotificationType)packet.notificationType;
-        logs[duplicateIndex].active = true;
 
-        // Dismiss previous active notification if different
+        // Always update latest notification index (for display)
+        latestNotificationIndex = duplicateIndex;
+
+        // Priority-based activation for duplicates (for LED control)
         if (activeNotificationIndex >= 0 && activeNotificationIndex != duplicateIndex)
         {
-            logs[activeNotificationIndex].active = false;
+            NotificationType currentActiveType = logs[activeNotificationIndex].type;
+            NotificationType duplicateType = (NotificationType)packet.notificationType;
+
+            // If current active is ALERT and duplicate is WARNING, don't override
+            if (currentActiveType == NOTIF_ALERT && duplicateType == NOTIF_WARNING)
+            {
+                logs[duplicateIndex].active = false;
+                Serial.println("  [NotifMgr] ℹ️  Active ALERT takes precedence - duplicate WARNING not activated");
+            }
+            else
+            {
+                // Dismiss previous active notification and activate duplicate
+                logs[activeNotificationIndex].active = false;
+                logs[duplicateIndex].active = true;
+                activeNotificationIndex = duplicateIndex;
+                Serial.println("  [NotifMgr] ℹ️  Duplicate activated, previous dismissed");
+            }
+        }
+        else
+        {
+            // No other active notification or duplicate is already active
+            logs[duplicateIndex].active = true;
+            activeNotificationIndex = duplicateIndex;
         }
 
-        activeNotificationIndex = duplicateIndex;
         return true;
     }
 
@@ -140,16 +163,50 @@ bool NotificationManager::addNotification(const NotificationPacket &packet)
     strncpy(newLog.message, packet.message, sizeof(newLog.message) - 1);
     newLog.message[sizeof(newLog.message) - 1] = '\0';  // Ensure null termination
     newLog.timestamp = packet.timestamp;  // Use packet timestamp (RTC time)
-    newLog.active = true;
 
-    // Dismiss previous active notification
+    // Priority-based active notification logic:
+    // - ALERT (urgent) takes precedence over WARNING
+    // - If there's already an active ALERT, don't let a WARNING override it
+    // - Only dismiss previous if new notification is equal or higher priority
+    bool shouldActivate = true;
+
     if (activeNotificationIndex >= 0)
     {
-        logs[activeNotificationIndex].active = false;
+        NotificationType currentActiveType = logs[activeNotificationIndex].type;
+        NotificationType newType = (NotificationType)packet.notificationType;
+
+        // If current active is ALERT and new is WARNING, don't activate the new one
+        if (currentActiveType == NOTIF_ALERT && newType == NOTIF_WARNING)
+        {
+            shouldActivate = false;
+            newLog.active = false;
+            Serial.println("  [NotifMgr] ℹ️  Active ALERT takes precedence - new WARNING added to log only");
+        }
+        else
+        {
+            // Dismiss previous active notification (same or lower priority)
+            logs[activeNotificationIndex].active = false;
+            newLog.active = true;
+            Serial.println("  [NotifMgr] ℹ️  Dismissing previous notification for new one");
+        }
+    }
+    else
+    {
+        // No active notification, activate this one
+        newLog.active = true;
     }
 
     logs[logCount] = newLog;
-    activeNotificationIndex = logCount;
+
+    // Always update latest notification index (for display)
+    latestNotificationIndex = logCount;
+
+    // Update active notification index if should activate (for LED control)
+    if (shouldActivate)
+    {
+        activeNotificationIndex = logCount;
+    }
+
     logCount++;
 
     Serial.printf("  [NotifMgr] ✅ Notification added: [%s] %s (%d/%d logs)\n",
@@ -169,6 +226,15 @@ NotificationLog* NotificationManager::getActiveNotification()
         {
             return &logs[activeNotificationIndex];
         }
+    }
+    return nullptr;
+}
+
+NotificationLog* NotificationManager::getLatestNotification()
+{
+    if (latestNotificationIndex >= 0 && latestNotificationIndex < logCount)
+    {
+        return &logs[latestNotificationIndex];
     }
     return nullptr;
 }
