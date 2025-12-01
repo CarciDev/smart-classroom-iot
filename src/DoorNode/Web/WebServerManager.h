@@ -60,6 +60,7 @@ private:
     void handleDismissNotification();
     void handleGetPassword();
     void handleSetPassword();
+    void handleRefreshSchedule();
     void handleNotFound();
 
     bool getRoomData(RoomData &data, RoomState &state);

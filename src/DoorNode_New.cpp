@@ -6,7 +6,7 @@
  */
 
 #include "../include/DoorNode.h"
-#include <stddef.h>  // For offsetof macro
+#include <stddef.h> // For offsetof macro
 
 // Static members
 DoorNode *DoorNode::instance = nullptr;
@@ -192,7 +192,7 @@ bool DoorNode::begin()
 #endif
 
     // Set initial state with mock data
-    currentOccupancy = 0;  // Occupancy not implemented yet
+    currentOccupancy = 0; // Occupancy not implemented yet
     comfortScore = 85;
     temperature = 22.5;
     humidity = 45.0;
@@ -240,6 +240,12 @@ void DoorNode::update()
     checkPasswordTimeout();
 
     // 5. Update Schedule Display
+    // Refresh schedule from Firebase periodically (every 5 minutes)
+    if (scheduler)
+    {
+        scheduler->refreshSchedule();
+    }
+
     // If schedule changes (e.g. new class starts), refresh the screen
     static char lastNextClass[64] = "";
     if (scheduler && !passwordVisible && displayRenderer)
@@ -250,7 +256,7 @@ void DoorNode::update()
         {
             strcpy(lastNextClass, currentNextClass);
             Serial.println("Next class changed - queuing display update");
-            pendingOccupancyUpdate = true;  // Queue the update
+            pendingOccupancyUpdate = true; // Queue the update
         }
     }
 
@@ -299,7 +305,7 @@ void DoorNode::update()
             currentOccupancy, lastPacketTime);
 
         // Check for active notification and override LED if present
-        NotificationLog* activeNotif = notificationManager ? notificationManager->getActiveNotification() : nullptr;
+        NotificationLog *activeNotif = notificationManager ? notificationManager->getActiveNotification() : nullptr;
         stateManager->updateStatusLED(currentRoomState, activeNotif);
 
         // Update LED blinking patterns (call every loop iteration)
@@ -531,7 +537,7 @@ void DoorNode::updateDisplay()
         data.webServerURL = webServer ? webServer->getServerURL() : "";
 
         // Add latest notification message for display (shows newest message)
-        NotificationLog* latestNotif = notificationManager ? notificationManager->getLatestNotification() : nullptr;
+        NotificationLog *latestNotif = notificationManager ? notificationManager->getLatestNotification() : nullptr;
         data.notificationMessage = (latestNotif != nullptr) ? latestNotif->message : nullptr;
 
         displayRenderer->renderStatus(data);
@@ -631,8 +637,8 @@ void DoorNode::onFingerprintAuth(bool success, uint8_t id, uint8_t confidence)
 
         // Get current password from PasswordManager
         String storedPassword = instance->passwordManager
-            ? instance->passwordManager->revealPassword()
-            : String(DEFAULT_PIN);
+                                    ? instance->passwordManager->revealPassword()
+                                    : String(DEFAULT_PIN);
 
         instance->showPassword(storedPassword.c_str(), PASSWORD_DISPLAY_DURATION);
     }
@@ -670,7 +676,7 @@ void DoorNode::checkLoRaNotifications()
             else
             {
                 Serial.println("  ⚠️  RTC time unavailable (returned 0), using millis()");
-                packet.timestamp = millis() / 1000;  // Convert millis to seconds
+                packet.timestamp = millis() / 1000; // Convert millis to seconds
             }
         }
         else
@@ -682,7 +688,7 @@ void DoorNode::checkLoRaNotifications()
 
         // Recalculate checksum after modifying timestamp
         uint8_t newChecksum = 0;
-        const uint8_t* data = (const uint8_t*)&packet;
+        const uint8_t *data = (const uint8_t *)&packet;
         size_t checksumOffset = offsetof(NotificationPacket, checksum);
         for (size_t i = 0; i < checksumOffset; i++)
         {
@@ -723,14 +729,14 @@ void DoorNode::checkLoRaOccupancy()
         Serial.printf("  Desk ID: %d\n", packet.deskId);
         Serial.printf("  Occupied: %s\n", packet.occupied ? "YES" : "NO");
         Serial.printf("  Distance: %.1f cm\n", packet.distance);
-        const char* stateNames[] = {"EMPTY", "TOO CLOSE", "OPTIMAL", "TOO FAR"};
+        const char *stateNames[] = {"EMPTY", "TOO CLOSE", "OPTIMAL", "TOO FAR"};
         Serial.printf("  Ergonomic State: %s\n", stateNames[packet.ergonomicState]);
         Serial.printf("  Timestamp: %lu ms\n", packet.timestamp);
         Serial.printf("  Checksum: 0x%02X\n", packet.checksum);
 
         // Validate checksum
         uint8_t calculatedChecksum = 0;
-        const uint8_t* data = (const uint8_t*)&packet;
+        const uint8_t *data = (const uint8_t *)&packet;
         for (size_t i = 0; i < sizeof(OccupancyPacket) - 1; i++)
         {
             calculatedChecksum ^= data[i];
@@ -745,7 +751,7 @@ void DoorNode::checkLoRaOccupancy()
             // In the future, this could track multiple desks
             if (packet.occupied)
             {
-                currentOccupancy = 1;  // At least one desk is occupied
+                currentOccupancy = 1; // At least one desk is occupied
                 Serial.printf("  → Updated occupancy: %d/%d\n", currentOccupancy, MAX_OCCUPANCY);
             }
             else
@@ -766,7 +772,7 @@ void DoorNode::checkLoRaOccupancy()
         else
         {
             Serial.printf("  ✗ Checksum invalid! Expected 0x%02X, got 0x%02X\n",
-                         calculatedChecksum, packet.checksum);
+                          calculatedChecksum, packet.checksum);
             Serial.println("═══════════════════════════════════════\n");
         }
     }
@@ -786,4 +792,21 @@ void DoorNode::dismissActiveNotification()
     }
 
     Serial.println("  ✅ Active notification dismissed");
+}
+
+void DoorNode::forceScheduleRefresh()
+{
+    if (scheduler)
+    {
+        Serial.println("🔄 Force refreshing schedule from Firebase...");
+        scheduler->loadSchedule(nullptr);
+
+        // Update display to reflect new schedule
+        if (displayRenderer && !passwordVisible)
+        {
+            pendingOccupancyUpdate = true;
+        }
+
+        Serial.println("✓ Schedule refresh complete");
+    }
 }

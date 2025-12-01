@@ -104,6 +104,8 @@ void WebServerManager::initWebServer()
                { handleGetPassword(); });
     server->on("/api/password", HTTP_POST, [this]()
                { handleSetPassword(); });
+    server->on("/api/refresh-schedule", HTTP_POST, [this]()
+               { handleRefreshSchedule(); });
     server->onNotFound([this]()
                        { handleNotFound(); });
 
@@ -421,7 +423,8 @@ void WebServerManager::handleNotifications()
     String json = "{\"logs\":[";
     for (int i = 0; i < logCount; i++)
     {
-        if (i > 0) json += ",";
+        if (i > 0)
+            json += ",";
         json += "{";
         json += "\"type\":" + String(logs[i].type) + ",";
         json += "\"message\":\"" + String(logs[i].message) + "\",";
@@ -523,6 +526,33 @@ void WebServerManager::handleSetPassword()
         server->send(500, "application/json", "{\"error\":\"Failed to save password to storage\"}");
         Serial.println("  ✗ Failed to update door password");
     }
+}
+
+void WebServerManager::handleRefreshSchedule()
+{
+    // Require admin authentication for schedule refresh
+    if (!auth.checkAuthentication(server) || !auth.isAdmin(server))
+    {
+        server->send(403, "application/json", "{\"error\":\"Forbidden - Admin Access Only\"}");
+        return;
+    }
+
+    if (!parent)
+    {
+        server->send(500, "application/json", "{\"error\":\"Door node not available\"}");
+        return;
+    }
+
+    // Force immediate schedule refresh from Firebase
+    parent->forceScheduleRefresh();
+
+    String json = "{";
+    json += "\"success\":true,";
+    json += "\"message\":\"Schedule refreshed successfully\"";
+    json += "}";
+
+    server->send(200, "application/json", json);
+    Serial.println("  ✓ Admin triggered schedule refresh via API");
 }
 
 void WebServerManager::handleNotFound() { server->send(404, "text/plain", "404"); }

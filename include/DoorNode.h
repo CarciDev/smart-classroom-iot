@@ -38,7 +38,7 @@
 #define MAX_OCCUPANCY 20
 #define PASSWORD_DISPLAY_DURATION 30000
 #define DISPLAY_UPDATE_INTERVAL 45000
-#define OCCUPANCY_DISPLAY_REFRESH_INTERVAL 30000  // Wait 30s between occupancy refreshes
+#define OCCUPANCY_DISPLAY_REFRESH_INTERVAL 30000 // Wait 30s between occupancy refreshes
 #define LORA_CHECK_INTERVAL 5000
 
 class DoorNode
@@ -78,11 +78,14 @@ public:
     uint8_t getNextAvailableFingerprintId();
 
     // Notification management
-    NotificationManager* getNotificationManager() { return notificationManager; }
+    NotificationManager *getNotificationManager() { return notificationManager; }
     void dismissActiveNotification();
 
     // Password management (admin-only)
-    PasswordManager* getPasswordManager() { return passwordManager; }
+    PasswordManager *getPasswordManager() { return passwordManager; }
+
+    // Schedule management
+    void forceScheduleRefresh();
 
     LoRaComm *getLoRa() { return loraComm; }
 

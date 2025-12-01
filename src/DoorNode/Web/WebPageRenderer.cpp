@@ -341,11 +341,16 @@ String WebPageRenderer::getRoomInfoSection(const RoomData &data)
 
     // Fix potential encoding issues by using plain text for comfort level
     String comfortText = "";
-    if (data.comfortScore >= 80) comfortText = "Excellent";
-    else if (data.comfortScore >= 60) comfortText = "Good";
-    else if (data.comfortScore >= 40) comfortText = "Fair";
-    else if (data.comfortScore >= 20) comfortText = "Poor";
-    else comfortText = "Very Poor";
+    if (data.comfortScore >= 80)
+        comfortText = "Excellent";
+    else if (data.comfortScore >= 60)
+        comfortText = "Good";
+    else if (data.comfortScore >= 40)
+        comfortText = "Fair";
+    else if (data.comfortScore >= 20)
+        comfortText = "Poor";
+    else
+        comfortText = "Very Poor";
 
     html += "<p><strong>Comfort Score:</strong> " + String(data.comfortScore) + "% (" + comfortText + ")</p>";
     html += "<p><strong>Temperature:</strong> " + String(data.temperature, 1) + "&deg;C</p>";
@@ -517,6 +522,7 @@ String WebPageRenderer::renderAdminDashboard()
     html += "<div id='current-schedule'>Loading...</div>";
     html += "</div>";
     html += "<button onclick='loadSchedule()' class='btn-primary'>🔄 Reload Schedule</button>";
+    html += "<button onclick='refreshDeviceSchedule()' class='btn-primary' style='background:linear-gradient(135deg,#43e97b 0%,#38f9d7 100%);'>⚡ Force Device Refresh</button>";
     html += "<button onclick='showScheduleEditor()' class='btn-primary' style='background:linear-gradient(135deg,#f093fb 0%,#f5576c 100%);'>✏️ Edit Schedule (JSON)</button>";
     html += "<div style='margin-top:20px;'>";
     html += "<h4>Schedule Format Reference</h4>";
@@ -742,6 +748,22 @@ String WebPageRenderer::renderAdminDashboard()
     html += "scheduleDiv.innerHTML='<div class=\"error\">Error loading schedule: '+e.message+'</div>';";
     html += "}}";
 
+    html += "async function refreshDeviceSchedule(){";
+    html += "const silent=arguments[0]===true;";
+    html += "if(!silent&&!confirm('Force the Door Node device to refresh its schedule cache from Firebase immediately?'))return;";
+    html += "try{";
+    html += "const res=await fetch('/api/refresh-schedule',{method:'POST',credentials:'same-origin'});";
+    html += "const data=await res.json();";
+    html += "if(res.ok){";
+    html += "if(!silent)alert('✓ Device schedule refreshed successfully! The LED status should update within a few seconds.');";
+    html += "loadSchedule();";
+    html += "}else{";
+    html += "if(!silent)alert('❌ Error: '+data.error);";
+    html += "}";
+    html += "}catch(e){";
+    html += "if(!silent)alert('❌ Failed to refresh device schedule: '+e.message);";
+    html += "}}";
+
     html += "function showScheduleEditor(){";
     html += "loadCurrentScheduleToEditor();";
     html += "document.getElementById('scheduleEditorModal').style.display='block';";
@@ -801,6 +823,7 @@ String WebPageRenderer::renderAdminDashboard()
     html += "alert('✓ Schedule saved successfully! '+data.entryCount+' entries.');";
     html += "closeModal('scheduleEditorModal');";
     html += "loadSchedule();";
+    html += "await refreshDeviceSchedule(true);";
     html += "}else{";
     html += "if(data.validationErrors){";
     html += "errDiv.innerHTML='<strong>Validation Errors:</strong><br>'+data.validationErrors.join('<br>');";
