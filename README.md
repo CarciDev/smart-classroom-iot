@@ -1,418 +1,337 @@
-# TTGO LoRa32 Smart Room Monitoring System
+# Smart Classroom IoT System
 
-Complete dual-system environmental monitoring with **Weather Station** and **Door Node** featuring tri-color eInk displays, biometric authentication, and optional LoRa wireless communication.
+> A comprehensive IoT solution for smart classroom management featuring biometric authentication, environmental monitoring, occupancy tracking, and cloud integration.
 
-## 🎯 Project Overview
-
-### Weather Station
-Monitors environmental conditions:
-- **Temperature & Humidity** (DHT22 sensor)
-- **Noise Level** (analog sound sensor)
-- **Room Activity** (PIR motion sensor)
-- **User Feedback** (Good/Bad rating buttons)
-- **Comfort Score** (0-100) calculation
-- **Automatic fan control** via relay
-
-### Door Node (✅ Fully Implemented)
-Authentication and status display system:
-- **R503 Fingerprint Sensor** for biometric authentication
-- **Web-based admin panel** with QR code access
-- **2.7" Tri-color E-Ink Display** showing room status or access PIN
-- **Arduino Nano Controller** offloads RTC, RGB LED, and buzzer
-- **Class schedule display** from RTC
-- **Room status visualization** with occupancy and comfort data
-- **Optional LoRa** receiver (disabled by default)
-
-## 📁 Project Structure
-
-```
-SOEN422_FinalProject/
-├── include/
-│   ├── WeatherStation.h          # Weather Station interface
-│   ├── DoorNode.h                # Door Node main orchestrator
-│   ├── NanoController.h          # Arduino Nano UART interface
-│   └── CommonTypes.h             # Shared data structures
-├── src/
-│   ├── main_weather_station.cpp  # Weather Station entry point
-│   ├── main_door_node.cpp        # Door Node entry point  
-│   ├── WeatherStation.cpp        # Weather Station implementation
-│   ├── DoorNode.cpp              # Door Node implementation (legacy)
-│   └── DoorNode/                 # Modular Door Node components
-│       ├── Auth/                 # Fingerprint authentication
-│       ├── Display/              # E-Ink rendering modules
-│       ├── Hardware/             # GPIO and hardware management
-│       ├── Web/                  # Web server and admin panel
-│       ├── Schedule/             # RTC and class schedule
-│       ├── Core/                 # LoRa communication (optional)
-│       └── Utils/                # Comfort calculation, validation
-├── arduino_nano_rtc_rgb/     # Arduino Nano firmware (RTC/RGB/Buzzer)
-├── test/                     # Individual component tests
-├── platformio.ini            # Build configuration
-├── WIRING_GUIDE.md           # Weather Station wiring
-├── DOOR_NODE_WIRING_GUIDE.md # **START HERE for Door Node**
-├── DOOR_NODE_REQUIREMENTS.md # Door Node feature documentation
-├── NANO_SETUP.md             # Arduino Nano setup guide
-├── TTGO_NANO_WIRING.md       # TTGO ⟷ Nano connections
-├── PIN_ALLOCATION.md         # Complete GPIO pin analysis
-└── README.md                 # This file
-```
-
-## 🚀 Quick Start
-
-### 1. Read the Wiring Guide
-**⚠️ Start with `WIRING_GUIDE.md` for complete connection instructions!**
-
-### 2. Install PlatformIO
-If you haven't already:
-```bash
-# VS Code: Install PlatformIO IDE extension
-# Or command line:
-pip install platformio
-```
-
-### 3. Choose Your Build
-
-**Weather Station:**
-```bash
-cd SOEN422_FinalProject
-pio run -e weather_station --target upload
-pio device monitor
-```
-
-**Door Node:**
-```bash
-cd SOEN422_FinalProject  
-pio run -e door_node --target upload
-pio device monitor
-```
-
-**Enable LoRa** (optional, disabled by default):
-```bash
-# Edit platformio.ini and uncomment:
-build_flags = -D ENABLE_LORA
-# Then rebuild
-```
-
-### 4. Watch the Test Sequence
-1. **Initialization**: All hardware components initialize
-2. **5-Second Fan Test**: Relay activates fan for 5 seconds
-3. **Continuous Monitoring**: Sensors read every 5 seconds
-4. **Display Updates**: Every 30 seconds (testing mode)
-5. **LoRa Transmission**: Every 60 seconds
-6. **Button Testing**: Press to rate room (GOOD/BAD)
-
-## 📊 Features
-
-### Environmental Monitoring
-- **Temperature**: DHT22 sensor (±0.5°C accuracy)
-- **Humidity**: DHT22 sensor (±2% accuracy)
-- **Noise Level**: Analog sound sensor (mapped to approximate dB)
-- **Motion Activity**: PIR sensor tracks events over 15-minute window
-
-### Comfort Score Algorithm
-Weighted calculation:
-- **40% Temperature** (optimal 20-23°C)
-- **30% Humidity** (optimal 40-60%)
-- **20% Noise** (optimal <60dB)
-- **10% Activity** (optimal 2-5 events/15min)
-
-### Automatic Fan Control
-Fan activates when:
-- Temperature > 24°C
-- Comfort score < 60 (temperature-related)
-
-Fan deactivates when:
-- Temperature < 22°C
-- Room empty for >30 minutes (energy saving)
-- Optimal conditions reached
-
-### Display (2.7" Tri-Color E-Ink)
-
-Cleaner UI matching mockup design:
-- **Black header bar** with white text: "E-Ink Display - Weather Station"
-- **Large temperature** display (size 3 font)
-- **Large humidity** display (size 3 font)
-- **Comfort score** with status text (Good/Fair/Poor - red if Poor)
-- **Call to action**: "Kindly Leave a Rating!"
-- **Bottom button labels** in bordered boxes:
-  - Left box: "GOOD!" (GPIO 34 button)
-  - Right box: "BAD!" (GPIO 39 button)
-- Updates every **30 seconds** (testing mode)
-
-### User Feedback
-- **Good Button** (GPIO 34): Positive rating + buzzer chirp
-- **Bad Button** (GPIO 39): Negative rating + buzzer chirp
-- Ratings stored in circular buffer (last 10)
-
-### LoRa Communication (Optional)
-
-**Status**: Disabled by default (`#ifdef ENABLE_LORA`)  
-**Purpose**: Wireless data transmission between Weather Station and Door Node
-
-When enabled, Weather Station transmits status packets every 60 seconds:
-- Node ID
-- Temperature, humidity, noise, motion
-- Comfort score
-- Fan status  
-- Timestamp
-- Checksum
-
-**To enable**: Add `-D ENABLE_LORA` to `build_flags` in `platformio.ini`
-
-## 🔌 Hardware Pinout Summary
-
-| Component | GPIO | Type | Notes |
-|-----------|------|------|-------|
-| **E-Ink Display** | 13, 4, 14, 15, 12, 35 | Software SPI | 264x176 tri-color |
-| **DHT22** | 22 | Digital | Needs 4.7kΩ pullup |
-| **PIR** | 25 | Digital Input | Interrupt-driven |
-| **Sound** | 36 | Analog (ADC1) | Input-only pin |
-| **Button GOOD** | 34 | Digital Input | Needs 10kΩ pullup |
-| **Button BAD** | 39 | Digital Input | Needs 10kΩ pullup |
-| **Buzzer** | 2 | PWM Output | 100Ω resistor |
-| **Relay (Fan)** | 0 | Digital Output | BOOT pin! |
-| **LoRa** | 5, 19, 27, 18, 23, 26 | Hardware SPI | Built-in |
-
-**See `WIRING_GUIDE.md` for detailed connections!**
-
-## ⚠️ Critical Wiring Notes
-
-1. **External Pullup Resistors Required**:
-   - GPIO 34, 39 (buttons): 10kΩ to 3.3V
-   - GPIO 22 (DHT22 data): 4.7kΩ to 3.3V
-
-2. **GPIO 0 (Relay)**:
-   - Shares BOOT button - don't hold during power-on
-   - Fan test runs immediately after initialization
-
-3. **ADC Channels**:
-   - Sound sensor on GPIO 36 (ADC1_CH0)
-   - WiFi is NOT used, so ADC2 pins available if needed
-
-4. **Power Supply**:
-   - Use 5V 2A USB adapter for stable operation
-   - Fan requires external power (don't power from TTGO!)
-
-## 📦 Dependencies (Auto-installed by PlatformIO)
-
-```ini
-lib_deps = 
-    # E-Ink Display
-    adafruit/Adafruit GFX Library@^1.12.4
-    adafruit/Adafruit EPD@^4.5.4
-    adafruit/Adafruit BusIO@^1.16.1
-    
-    # DHT22 Sensor
-    adafruit/DHT sensor library@^1.4.6
-    adafruit/Adafruit Unified Sensor@^1.1.14
-    
-    # LoRa Radio
-    jgromes/RadioLib@^6.6.0
-```
-
-## 🎛️ Configuration Options
-
-Edit `include/WeatherStation.h` to customize:
-
-### Display Update Interval
-
-```cpp
-#define DISPLAY_UPDATE_INTERVAL 30000  // 30 seconds (testing mode)
-```
-
-For production, change to 180000 (3 minutes).
-
-### LoRa Frequency
-```cpp
-#define LORA_FREQUENCY 915.0  // 915 MHz (US), 868 MHz (EU), 433 MHz (Asia)
-```
-
-### Relay Type
-```cpp
-#define RELAY_ACTIVE_HIGH true  // false for active-low relays
-```
-
-### Fan Control Thresholds
-```cpp
-#define FAN_ON_TEMP 24.0   // Turn on when temp exceeds this
-#define FAN_OFF_TEMP 22.0  // Turn off when temp drops below this
-```
-
-### Comfort Score Thresholds
-```cpp
-#define TEMP_OPTIMAL_MIN 20.0
-#define TEMP_OPTIMAL_MAX 23.0
-#define HUMIDITY_OPTIMAL_MIN 40.0
-#define HUMIDITY_OPTIMAL_MAX 60.0
-#define NOISE_THRESHOLD_GOOD 50
-```
-
-## 📈 Serial Monitor Output
-
-Connect at 115200 baud to see:
-- Initialization sequence
-- Pin configuration table
-- 5-second fan test countdown
-- Sensor readings every 5 seconds
-- Comfort score calculations
-- LoRa transmission status
-- Button press events
-- Status report every 30 seconds
-
-Example:
-```
-╔═══════════════════════════════════════════╗
-║   TTGO LoRa32 Weather Station Prototype  ║
-║          Board: v1.6.1                    ║
-╚═══════════════════════════════════════════╝
-
-PINOUT CONFIGURATION:
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-E-Ink Display (Software SPI):
-  MOSI → GPIO 13 | SCK → GPIO 4
-  DC → GPIO 14   | CS → GPIO 15
-  RST → GPIO 12  | BUSY → GPIO 35
-...
-
-=== Weather Station Initialization ===
-Configuring GPIO pins...
-  Relay Pin (GPIO 0): OUTPUT
-  Buzzer Pin (GPIO 2): OUTPUT
-  PIR Pin (GPIO 25): INPUT
-  ...
-
-Initializing DHT22 sensor...
-  DHT22 ready
-
-Initializing E-Ink display...
-  E-Ink display ready (264x176 tri-color)
-  Updating display (this takes ~15 seconds)...
-  Display updated
-
-Initializing LoRa SX1276 radio...
-  Frequency: 915.0 MHz
-  LoRa radio initialized successfully
-
-╔═══════════════════════════════════════════╗
-║        FAN TEST MODE - 5 SECONDS          ║
-╚═══════════════════════════════════════════╝
-  Fan ON... 5 seconds remaining
-  Fan ON... 4 seconds remaining
-  Fan ON... 3 seconds remaining
-  Fan ON... 2 seconds remaining
-  Fan ON... 1 seconds remaining
-  Fan OFF - Test complete!
-
-Sensors - Temp: 23.5°C, Humidity: 55%, Noise: 1024, Motion: 0/15min
-Comfort Score: 85 (Temp: 100, Hum: 100, Noise: 75, Activity: 60)
-```
-
-## 🧪 Testing Checklist
-
-- [ ] Power LED lights up
-- [ ] Serial monitor shows initialization
-- [ ] Fan runs for 5 seconds at startup
-- [ ] DHT22 shows valid temperature/humidity
-- [ ] PIR detects motion (wave hand in front)
-- [ ] Sound sensor reacts to noise (clap)
-- [ ] Button presses trigger buzzer + serial message
-- [ ] Display shows comfort score (wait 3 minutes)
-- [ ] LoRa transmits every 60 seconds (check serial)
-
-## 🐛 Troubleshooting
-
-### DHT22 Read Failed
-- Check 4.7kΩ pullup resistor
-- Verify wiring (VCC, DATA, GND)
-- Try different DHT22 sensor
-
-### Buttons Don't Work
-- Verify 10kΩ pullup resistors to 3.3V
-- Check GPIO 34/39 connections
-- Test with multimeter (should read 3.3V when not pressed)
-
-### Display Not Updating
-- Check all 9 wire connections
-- Verify pin assignments match code
-- Wait full 15 seconds for refresh
-
-### LoRa Failed
-- Ensure antenna is connected
-- Check frequency setting for your region
-- Can proceed without LoRa for testing
-
-### Brownout/Resets
-- Use 2A USB power supply (not computer USB)
-- Check for short circuits
-- Verify all ground connections
-
-See `WIRING_GUIDE.md` for detailed troubleshooting!
-
-## 📝 Code Architecture
-
-### WeatherStation Class
-- **Initialization**: `begin()` - Sets up all hardware
-- **Main Loop**: `update()` - Non-blocking timing-based updates
-- **Sensors**: `readSensors()` - Reads all sensors
-- **Comfort**: `calculateComfortScore()` - Weighted algorithm
-- **Display**: `updateDisplay()` - E-ink refresh (blocking ~15s)
-- **Fan**: `updateFanControl()` - Automatic control logic
-- **LoRa**: `sendLoRaPacket()` - Transmit status
-- **Buttons**: `checkButtons()` - Process button presses
-
-### Interrupt Handlers
-- PIR motion sensor (RISING edge)
-- Button 1 (FALLING edge with debounce)
-- Button 2 (FALLING edge with debounce)
-
-## ✅ Door Node Features (Fully Implemented)
-
-### Authentication System
-- **R503 Fingerprint Sensor** with bi-color LED ring
-- **Web Admin Panel** accessible via WiFi
-- **QR Code** on display for easy admin access
-- **127 fingerprint capacity** with username mapping
-- **Audio feedback** for successful/failed authentication
-
-### Display Modes
-1. **STATUS Mode** (default):
-   - Room occupancy grid (X/20)
-   - Comfort score and level
-   - Temperature & humidity
-   - Next class from schedule
-   - Web access QR code
-
-2. **PASSWORD Mode** (admin-toggled or fingerprint-triggered):
-   - Large room access PIN display
-   - 30-second countdown timer
-   - Web access QR code
-
-### Arduino Nano Offload
-- **DS1307 RTC** on Nano I2C for class schedule
-- **RGB LED** on Nano PWM pins for room status
-- **Buzzer** on Nano for audio feedback
-- **UART communication** (9600 baud) to TTGO
-- **Saves 5 GPIO pins** on TTGO for other features
-
-### Web Interface
-- **WiFi Station mode** (connects to existing network)
-- **Admin authentication** with session management
-- **Password display toggle** from web
-- **Fingerprint enrollment** with live LED feedback
-- **Fingerprint management** (list, delete)
-- **Real-time status** display
-
-See `DOOR_NODE_WIRING_GUIDE.md` and `DOOR_NODE_REQUIREMENTS.md` for complete details!
-
-## 📄 License
-
-Educational project for SOEN422 Final Project
-
-## 👤 Author
-
-David Carciente  
-November 17, 2025
+[![Demo Video](https://img.shields.io/badge/Demo-Video-red?style=for-the-badge&logo=googledrive)](https://drive.google.com/file/d/1vYx5Utw_36sQaV3EwN9uQ7Gh0sO0ghkl/view?usp=sharing)
+[![Presentation](https://img.shields.io/badge/Presentation-PDF-blue?style=for-the-badge&logo=adobeacrobatreader)](SOEN422_FinalProjectPresentation.pdf)
 
 ---
 
-**🎉 Happy Building! Check out `WIRING_GUIDE.md` to get started!**
+## Overview
+
+This project implements a **multi-node IoT system** designed for smart classroom environments. Built on the ESP32-based TTGO LoRa32 platform, the system consists of three interconnected devices communicating via LoRa wireless technology at 915 MHz.
+
+**Course:** SOEN 422 - Embedded Systems
+**Author:** David Carciente
+
+---
+
+## Demo & Documentation
+
+- **[Demo Video](https://drive.google.com/file/d/1vYx5Utw_36sQaV3EwN9uQ7Gh0sO0ghkl/view?usp=sharing)** - Full system demonstration
+- **[Project Presentation (PDF)](SOEN422_FinalProjectPresentation.pdf)** - Detailed technical presentation
+
+---
+
+## System Architecture
+
+```
+                                    LoRa 915MHz
+    ┌──────────────────┐              │              ┌──────────────────┐
+    │  Weather Station │──────────────┼──────────────│    Door Node     │
+    │     (ESP32)      │              │              │     (ESP32)      │
+    └──────────────────┘              │              └────────┬─────────┘
+            │                         │                       │
+    ┌───────┴───────┐                 │              ┌────────┴─────────┐
+    │   Sensors     │                 │              │   Arduino Nano   │
+    │ DHT22, PIR,   │                 │              │  RTC, RGB, Buzz  │
+    │ Sound, E-Ink  │                 │              └──────────────────┘
+    └───────────────┘                 │
+                                      │              ┌──────────────────┐
+    ┌──────────────────┐              │              │  Firebase Cloud  │
+    │    Desk Node     │──────────────┘              │    Functions     │
+    │     (ESP32)      │                             └──────────────────┘
+    └──────────────────┘
+```
+
+### System Components
+
+| Node | Purpose | Key Hardware |
+|------|---------|--------------|
+| **Door Node** | Access control & status display | R503 Fingerprint, E-Ink Display, Arduino Nano |
+| **Weather Station** | Environmental monitoring | DHT22, PIR, Sound Sensor, E-Ink Display |
+| **Desk Node** | Occupancy tracking | HC-SR04 Ultrasonic Sensor |
+
+---
+
+## Key Features
+
+### Biometric Authentication (Door Node)
+- **R503 Fingerprint Sensor** with 127-fingerprint capacity
+- Bi-color LED ring for visual feedback (red/blue)
+- Per-user fingerprint-to-username mapping
+- Audio feedback via buzzer for authentication events
+
+### Environmental Monitoring (Weather Station)
+- **Real-time sensor readings** every 5 seconds
+- **Comfort Score Algorithm** (0-100):
+  - 40% Temperature (optimal: 20-23C)
+  - 30% Humidity (optimal: 40-60%)
+  - 20% Noise level (optimal: <60dB)
+  - 10% Room activity (motion events)
+- **Automatic fan control** with hysteresis
+
+### Smart Display System
+- **2.7" Tri-color E-Ink displays** (264x176px)
+- Two display modes:
+  - **STATUS Mode:** Occupancy grid, comfort score, next class, QR code
+  - **PASSWORD Mode:** Room access PIN with countdown timer
+
+### Web Administration Panel
+- WiFi Access Point mode (SSID: `DoorNode_H967`)
+- Session-based authentication
+- Fingerprint enrollment/management interface
+- Real-time room status display
+- QR code generation for easy access
+
+### Desk Occupancy Monitoring
+- Ultrasonic distance-based occupancy detection
+- Ergonomic posture categories:
+  - Empty (>120cm)
+  - Too Close (<40cm)
+  - Optimal (40-70cm)
+  - Too Far (>70cm)
+
+### Cloud Integration
+- **Firebase Realtime Database** for user management
+- **Firebase Cloud Functions** for REST API:
+  - User CRUD operations
+  - Role-based access (admin/student)
+  - API key authentication
+
+### LoRa Wireless Communication
+- Long-range node-to-node communication at 915 MHz
+- Packet types: Status, Alert, Rating, Occupancy
+- Checksum validation for data integrity
+
+---
+
+## Technology Stack
+
+| Category | Technologies |
+|----------|--------------|
+| **Microcontroller** | ESP32 (TTGO LoRa32 v1.6.1), Arduino Nano |
+| **Wireless** | LoRa (SX1276), WiFi (ESP32) |
+| **Sensors** | DHT22, HC-SR501 PIR, KY-038 Sound, HC-SR04 Ultrasonic, R503 Fingerprint |
+| **Display** | 2.7" Tri-color E-Ink (Adafruit EPD) |
+| **Cloud** | Firebase Realtime Database, Cloud Functions |
+| **Build System** | PlatformIO |
+| **Languages** | C++, JavaScript (Node.js) |
+
+---
+
+## Project Structure
+
+```
+smart-classroom-iot/
+├── src/
+│   ├── main_door_node.cpp         # Door Node entry point
+│   ├── main_weather_station.cpp   # Weather Station entry point
+│   ├── main_desk_node.cpp         # Desk Node entry point
+│   ├── DoorNode/                  # Modular Door Node components
+│   │   ├── Auth/                  # Fingerprint authentication
+│   │   ├── Display/               # E-Ink rendering modules
+│   │   ├── Hardware/              # GPIO management
+│   │   ├── Web/                   # Web server & admin panel
+│   │   ├── Schedule/              # RTC & class scheduling
+│   │   └── Utils/                 # Helper functions
+│   ├── WeatherStation.cpp         # Weather Station implementation
+│   ├── DeskNode.cpp               # Desk Node implementation
+│   └── nano_rtc_rgb.cpp           # Arduino Nano firmware
+├── include/
+│   ├── DoorNode.h                 # Door Node orchestrator
+│   ├── WeatherStation.h           # Weather Station interface
+│   ├── DeskNode.h                 # Desk Node interface
+│   ├── NanoController.h           # Nano UART interface
+│   └── CommonTypes.h              # Shared data structures
+├── door-cloud-function/           # Firebase Cloud Functions
+│   └── functions/index.js         # REST API endpoints
+├── data/
+│   └── schedule.json              # Class schedule configuration
+├── test/                          # Component test files
+├── platformio.ini                 # Multi-environment build config
+└── SOEN422_FinalProjectPresentation.pdf
+```
+
+---
+
+## Hardware Setup
+
+### Door Node Pinout (TTGO LoRa32)
+
+| Component | GPIO | Description |
+|-----------|------|-------------|
+| E-Ink MOSI | 13 | Display data |
+| E-Ink SCK | 4 | Display clock |
+| E-Ink DC | 21 | Data/Command |
+| E-Ink CS | 15 | Chip Select |
+| E-Ink RST | 12 | Reset |
+| E-Ink BUSY | 35 | Busy signal |
+| Fingerprint RX | 39 | Sensor input |
+| Fingerprint TX | 0 | Sensor output |
+| Nano UART RX | 21 | From Nano |
+| Nano UART TX | 22 | To Nano |
+
+### Weather Station Pinout (TTGO LoRa32)
+
+| Component | GPIO | Description |
+|-----------|------|-------------|
+| E-Ink | 13, 4, 14, 15, 12, 35 | Software SPI |
+| DHT22 | 22 | Temp/Humidity (4.7k pullup) |
+| PIR | 25 | Motion sensor |
+| Sound | 36 | Analog input (ADC1) |
+| Button Good | 34 | User rating (10k pullup) |
+| Button Bad | 39 | User rating (10k pullup) |
+| Buzzer | 2 | PWM output |
+| Relay (Fan) | 0 | Fan control |
+
+### Arduino Nano Integration
+
+| Component | Pin | Description |
+|-----------|-----|-------------|
+| RTC SDA | A4 | DS1307 I2C |
+| RTC SCL | A5 | DS1307 I2C |
+| RGB LED | D9, D10, D11 | PWM outputs |
+| Buzzer | D3 | Tone control |
+| UART TX | D1 | To TTGO |
+| UART RX | D0 | From TTGO |
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+- [PlatformIO](https://platformio.org/) (VS Code extension or CLI)
+- TTGO LoRa32 v1.6.1 boards (3x)
+- Arduino Nano
+- Required sensors and components
+
+### Build & Upload
+
+```bash
+# Clone the repository
+git clone https://github.com/yourusername/smart-classroom-iot.git
+cd smart-classroom-iot
+
+# Build and upload Door Node
+pio run -e door-node --target upload
+
+# Build and upload Weather Station
+pio run -e weather-station --target upload
+
+# Build and upload Desk Node
+pio run -e desk-node --target upload
+
+# Build and upload Arduino Nano firmware
+pio run -e nano --target upload
+```
+
+### Configuration
+
+1. **WiFi Settings** - Update credentials in Door Node code
+2. **Firebase** - Configure Firebase project and update API keys
+3. **Class Schedule** - Edit `data/schedule.json`
+
+### Enable LoRa (Optional)
+
+```ini
+# In platformio.ini, add to build_flags:
+build_flags = -D ENABLE_LORA
+```
+
+---
+
+## Communication Protocols
+
+### UART (Door Node <-> Nano)
+- Baud rate: 9600
+- Commands: `RGB:r,g,b\n`, `TIME:GET\n`, `BUZZ:freq,duration\n`
+
+### LoRa Packet Structure
+```cpp
+struct WeatherPacket {
+    uint8_t nodeId, packetType;
+    float temperature, humidity;
+    uint16_t noiseLevel;
+    uint8_t motionCount, comfortScore, fanStatus;
+    uint32_t timestamp;
+    uint8_t checksum;
+};
+```
+
+---
+
+## Firebase Cloud Functions API
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/createUser` | POST | Create new user |
+| `/getAllUsers` | GET | List all users |
+| `/getUser` | GET | Get user by ID |
+| `/updateUser` | POST | Update user data |
+| `/deleteUser` | DELETE | Remove user |
+
+**Authentication:** `X-Admin-API-Key` header required
+
+---
+
+## Software Architecture
+
+The Door Node follows a modular architecture pattern:
+
+```
+DoorNode (Orchestrator)
+├── HardwareManager      # GPIO and interrupt handling
+├── DisplayRenderer      # E-Ink display coordination
+│   ├── PasswordDisplay  # PIN display mode
+│   ├── StatusDisplay    # Room status mode
+│   └── QRCodeGenerator  # QR code rendering
+├── FingerprintAuth      # R503 sensor interface
+├── WebServerManager     # WiFi & HTTP server
+├── ScheduleManager      # RTC & class schedule
+├── StateManager         # Room state tracking
+└── Utilities
+    ├── ComfortCalculator
+    └── PacketValidator
+```
+
+---
+
+## Testing
+
+The project includes 21 component-level test files:
+
+```bash
+# Run specific component test
+pio test -e door-node -f test_fingerprint
+
+# Available test files
+test_dht22.cpp          # Temperature/humidity
+test_eink.cpp           # Display rendering
+test_pir.cpp            # Motion sensor
+test_sound.cpp          # Sound sensor
+test_fingerprint_*.cpp  # Biometric sensor
+test_nano_*.cpp         # Nano communication
+```
+
+---
+
+## Contributing
+
+This project was developed as a final project for SOEN 422 (Embedded Systems). While it's primarily an academic project, suggestions and improvements are welcome.
+
+---
+
+## License
+
+This project is for educational purposes. See the project presentation for full academic context.
+
+---
+
+## Acknowledgments
+
+- Concordia University - SOEN 422 Course
+- Adafruit for excellent sensor libraries
+- RadioLib for LoRa communication
+- Firebase for cloud infrastructure
