@@ -38,6 +38,7 @@ door-cloud-function/functions/node_modules/
 npm-debug.log*
 
 # Environment files (secrets)
+include/secrets.h
 .env
 .env.local
 *.env

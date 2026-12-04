@@ -9,11 +9,11 @@ const db = admin.database();
 
 // TTN v3 Configuration
 const TTN_APP_ID = "door-node-app";
-const TTN_API_KEY = "NNSXS.MWD4DTG4C377X3C3RCXRKQDG7X4SR4EYAPWY7WA.ANHM7H7AR75UHH2FPLUL7FQ6D2DYDKVGLDZCA4NIEHV44JP5VULQ";
+const TTN_API_KEY = process.env.TTN_API_KEY; // set in functions/.env (see .env.example)
 const TTN_REGION = "nam1"; // North America
 
-// Admin API Key - In production, use Firebase Auth or a more secure method
-const ADMIN_API_KEY = "597e7815da0379d9f2bde413697e3c6feac49e054425a53daa1dabff7a0717c2"; // TODO: Replace with environment variable
+// Admin API Key - set in functions/.env (see .env.example)
+const ADMIN_API_KEY = process.env.ADMIN_API_KEY;
 
 // Middleware to verify admin authentication
 const verifyAdmin = (req, res) => {

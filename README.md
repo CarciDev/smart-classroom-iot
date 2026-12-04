@@ -229,9 +229,12 @@ pio run -e nano --target upload
 
 ### Configuration
 
-1. **WiFi Settings** - Update credentials in Door Node code
-2. **Firebase** - Configure Firebase project and update API keys
-3. **Class Schedule** - Edit `data/schedule.json`
+1. **Keys** - Copy `include/secrets.example.h` to `include/secrets.h` and
+   `door-cloud-function/functions/.env.example` to `.env`, then fill in your
+   TTN and admin keys. Both files are git-ignored.
+2. **WiFi Settings** - Update credentials in Door Node code
+3. **Firebase** - Configure your Firebase project
+4. **Class Schedule** - Edit `data/schedule.json`
 
 ### Enable LoRa (Optional)
 

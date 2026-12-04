@@ -5,6 +5,7 @@
  */
 
 #include "WebPageRenderer.h"
+#include "../../../include/secrets.h"
 #include "../Display/StatusDisplay.h"
 #include "../Schedule/StateManager.h"
 
@@ -571,9 +572,9 @@ String WebPageRenderer::renderAdminDashboard()
     // JavaScript
     html += "<script>";
     html += "const API_BASE='https://us-central1-smartdoor-system.cloudfunctions.net';";
-    html += "const API_KEY='597e7815da0379d9f2bde413697e3c6feac49e054425a53daa1dabff7a0717c2';";
+    html += "const API_KEY='" ADMIN_API_KEY "';";
     html += "if(API_KEY==='your-secure-admin-key-here'){";
-    html += "console.warn('⚠️ API_KEY not configured! Update in WebPageRenderer.cpp and functions/index.js');";
+    html += "console.warn('⚠️ API_KEY not configured! Set it in include/secrets.h and functions/.env');";
     html += "}";
 
     html += "function showSection(section){";
