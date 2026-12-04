@@ -259,17 +259,6 @@ DistanceCategory DeskNode::categorizeDistance(float distance)
 
 // ===== LORA COMMUNICATION =====
 
-uint8_t DeskNode::calculateChecksum(const OccupancyPacket &packet)
-{
-    const uint8_t *data = (const uint8_t *)&packet;
-    uint8_t checksum = 0;
-    for (size_t i = 0; i < sizeof(OccupancyPacket) - 1; i++)
-    {
-        checksum ^= data[i];
-    }
-    return checksum;
-}
-
 bool DeskNode::sendOccupancyPacket()
 {
     OccupancyPacket packet = {};
@@ -280,7 +269,7 @@ bool DeskNode::sendOccupancyPacket()
     packet.ergonomicState = (uint8_t)currentCategory;
     packet.timestamp = millis();
     packet.checksum = 0;
-    packet.checksum = calculateChecksum(packet);
+    packet.checksum = packetChecksum(packet);
 
     Serial.println("\n--- Transmitting Occupancy Packet ---");
     Serial.printf("  Desk ID: %d\n", packet.deskId);

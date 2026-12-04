@@ -9,6 +9,7 @@
 #define COMMON_TYPES_H
 
 #include <Arduino.h>
+#include <stddef.h>
 
 // LoRa Packet Types
 #define PKT_TYPE_STATUS 0    // Regular status update
@@ -107,5 +108,25 @@ struct OccupancyPacket
     uint32_t timestamp;      // Timestamp
     uint8_t checksum;        // Packet validation
 } __attribute__((packed));
+
+// XOR of every byte before a packet's `checksum` field. All nodes share this
+// one definition, so senders and receivers always agree on the algorithm.
+template <typename Packet>
+inline uint8_t packetChecksum(const Packet &packet)
+{
+    const uint8_t *data = reinterpret_cast<const uint8_t *>(&packet);
+    uint8_t sum = 0;
+    for (size_t i = 0; i < offsetof(Packet, checksum); i++)
+    {
+        sum ^= data[i];
+    }
+    return sum;
+}
+
+template <typename Packet>
+inline bool packetChecksumValid(const Packet &packet)
+{
+    return packet.checksum == packetChecksum(packet);
+}
 
 #endif // COMMON_TYPES_H

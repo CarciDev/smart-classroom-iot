@@ -263,7 +263,6 @@ private:
     void drawDisplayLayout();
     void updateAverages(); // Calculate averages from samples
 
-    uint8_t calculateChecksum(const WeatherPacket &packet);
     void checkLoRaHandshake(); // No-op (handshake disabled)
 };
 

@@ -45,8 +45,6 @@ private:
 
     // Validate notification packet
     bool validatePassword(const char* password);
-    bool validateChecksum(const NotificationPacket &packet);
-    uint8_t calculateChecksum(const NotificationPacket &packet);
 
     // Find if message already exists in logs
     int findDuplicateLog(const char* message);

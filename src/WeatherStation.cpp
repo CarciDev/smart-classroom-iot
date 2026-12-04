@@ -642,17 +642,6 @@ void WeatherStation::updateDisplay()
     Serial.println("  Display updated");
 } // ===== LORA COMMUNICATION =====
 
-uint8_t WeatherStation::calculateChecksum(const WeatherPacket &packet)
-{
-    const uint8_t *data = (const uint8_t *)&packet;
-    uint8_t checksum = 0;
-    for (size_t i = 0; i < sizeof(WeatherPacket) - 1; i++)
-    {
-        checksum ^= data[i];
-    }
-    return checksum;
-}
-
 void printPacketHex(const WeatherPacket &packet, const char *label)
 {
     const uint8_t *data = (const uint8_t *)&packet;
@@ -692,7 +681,7 @@ bool WeatherStation::sendLoRaPacket()
     packet.fanStatus = fanOn;
     packet.timestamp = millis();
     packet.checksum = 0; // Initialize to 0 before calculating
-    packet.checksum = calculateChecksum(packet);
+    packet.checksum = packetChecksum(packet);
 
     Serial.printf("Transmitting packet - Checksum: 0x%02X, Size: %d bytes\n",
                   packet.checksum, sizeof(packet));

@@ -2,7 +2,6 @@
 #define LORA_COMM_H
 
 #include <Arduino.h>
-#include "../Utils/PacketValidator.h"
 #include "../../../include/CommonTypes.h"
 #include <RadioLib.h>
 
