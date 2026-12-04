@@ -50,10 +50,6 @@ public:
     // Get sensor pointer for direct access
     Adafruit_Fingerprint *getSensor() { return finger; }
 
-    // Interrupt handling
-    static volatile bool fingerDetected;
-    static void IRAM_ATTR isrFingerTouch();
-
 private:
     Adafruit_Fingerprint *finger;
     HardwareSerial *fpSerial; // Member to manage serial connection

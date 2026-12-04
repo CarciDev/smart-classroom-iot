@@ -116,46 +116,6 @@ String WebPageRenderer::getStylesheet()
            "</style>";
 }
 
-String WebPageRenderer::getAvailabilityBadge(RoomState state)
-{
-    String badgeClass, badgeIcon, badgeText;
-
-    switch (state)
-    {
-    case STATE_AVAILABLE:
-        badgeClass = "available";
-        badgeIcon = "✓";
-        badgeText = "Available";
-        break;
-    case STATE_IN_SESSION:
-        badgeClass = "in-session";
-        badgeIcon = "📚";
-        badgeText = "In Session";
-        break;
-    case STATE_OCCUPIED:
-        badgeClass = "occupied";
-        badgeIcon = "👤";
-        badgeText = "Occupied";
-        break;
-    case STATE_NO_SIGNAL:
-        badgeClass = "no-signal";
-        badgeIcon = "⚫";
-        badgeText = "No Signal";
-        break;
-    default:
-        badgeClass = "no-signal";
-        badgeIcon = "?";
-        badgeText = "Unknown";
-    }
-
-    String html = "<div class='availability-badge " + badgeClass + "'>";
-    html += "<div class='availability-badge-icon'>" + badgeIcon + "</div>";
-    html += "<div class='availability-badge-text'>" + badgeText + "</div>";
-    html += "</div>";
-
-    return html;
-}
-
 String WebPageRenderer::getRoomStatusBadge(RoomState state)
 {
     String statusClass, statusText;
@@ -383,66 +343,6 @@ String WebPageRenderer::getUserControlsSection(bool passwordVisible, bool isAdmi
     return html;
 }
 
-String WebPageRenderer::getFingerprintManagementSection()
-{
-    return "<h3>👆 Fingerprint Management</h3>"
-           "<div class='grid'>"
-           "<div class='card'>"
-           "<h4>➕ Enroll New</h4>"
-           "<form method='POST' action='/enroll'>"
-           "<label>Student Name</label>"
-           "<input type='text' name='username' required placeholder='John Doe'>"
-           "<label>Fingerprint ID (1-127)</label>"
-           "<input type='number' name='id' min='1' max='127' required>"
-           "<button type='submit' class='btn-enroll'>Enroll Fingerprint</button>"
-           "</form>"
-           "</div>"
-           "<div class='card'>"
-           "<h4>🗑️ Delete Existing</h4>"
-           "<form method='POST' action='/delete'>"
-           "<label>Fingerprint ID</label>"
-           "<input type='number' name='id' min='1' max='127' required>"
-           "<button type='submit' class='btn-delete'>Delete Fingerprint</button>"
-           "</form>"
-           "</div>"
-           "</div>"
-           "<div class='grid'>"
-           "<form method='GET' action='/list'>"
-           "<button type='submit' class='btn-list'>📋 View All Enrolled Fingerprints</button>"
-           "</form>"
-           "<form method='POST' action='/delete-all' onsubmit='return confirm(\"Are you sure you want to delete ALL fingerprints? This cannot be undone.\");'>"
-           "<button type='submit' class='btn-delete' style='background:#D32F2F;'>⚠️ Delete ALL Fingerprints</button>"
-           "</form>"
-           "</div>";
-}
-
-String WebPageRenderer::renderEnrollPage(uint8_t id, const String &username)
-{
-    String html = getHTMLHeader("Enrolling Fingerprint #" + String(id), 15);
-    html += "<div class='container'>";
-    html += "<h1>👆 Enrolling Fingerprint</h1>";
-    html += "<div class='info' style='text-align:center;'>";
-    html += "<p style='font-size:24px;margin:20px 0;'><strong>Student:</strong> " + username + "</p>";
-    html += "<p style='font-size:24px;'><strong>Slot ID:</strong> #" + String(id) + "</p>";
-    html += "</div>";
-    html += "<div class='success'>";
-    html += "<h3 style='margin-top:0;'>💡 Follow LED Instructions:</h3>";
-    html += "<ol style='font-size:16px;line-height:1.8;'>";
-    html += "<li><strong>BLUE LED</strong> - Place finger on sensor</li>";
-    html += "<li><strong>LED OFF</strong> - Remove finger</li>";
-    html += "<li><strong>PURPLE LED</strong> - Place SAME finger again</li>";
-    html += "<li><strong>BLUE FLASHING</strong> - Success! ✓</li>";
-    html += "<li><strong>RED FLASHING</strong> - Failed, try again ✗</li>";
-    html += "</ol>";
-    html += "</div>";
-    html += "<p style='text-align:center;color:#666;margin-top:30px;'>Enrollment in progress on hardware...</p>";
-    html += "<p style='text-align:center;'><a href='/' style='color:#2196F3;text-decoration:none;font-weight:bold;'>← Return to Dashboard</a></p>";
-    html += "</div>";
-    html += getHTMLFooter();
-
-    return html;
-}
-
 String WebPageRenderer::renderDeletePage(uint8_t id)
 {
     String html = getHTMLHeader("Delete Fingerprint #" + String(id), 5);
@@ -455,21 +355,6 @@ String WebPageRenderer::renderDeletePage(uint8_t id)
     html += "<p style='text-align:center;font-size:18px;'>✓ Fingerprint deleted successfully!</p>";
     html += "</div>";
     html += "<p style='text-align:center;color:#666;'>Redirecting to dashboard...</p>";
-    html += "</div>";
-    html += getHTMLFooter();
-
-    return html;
-}
-
-String WebPageRenderer::renderListPage(const String &fingerprintList)
-{
-    String html = getHTMLHeader("Enrolled Fingerprints");
-    html += "<div class='container'>";
-    html += "<h1>📋 Enrolled Fingerprints</h1>";
-    html += "<div class='info'>";
-    html += fingerprintList.length() > 0 ? fingerprintList : "<p>No fingerprints enrolled yet.</p>";
-    html += "</div>";
-    html += "<p style='text-align:center;'><a href='/' style='color:#2196F3;text-decoration:none;font-weight:bold;'>← Return to Dashboard</a></p>";
     html += "</div>";
     html += getHTMLFooter();
 

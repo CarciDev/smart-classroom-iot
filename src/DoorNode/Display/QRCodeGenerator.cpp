@@ -47,11 +47,3 @@ void QRCodeGenerator::drawQRCode(ThinkInk_270_Tricolor_Z70 *display,
     Serial.printf("  ✓ QR Code: %dx%d modules (%dx%d pixels)\n",
                   qrcode.size, qrcode.size, qrSize, qrSize);
 }
-
-int QRCodeGenerator::getQRCodeSize(const char *url)
-{
-    QRCode qrcode;
-    uint8_t qrcodeData[qrcode_getBufferSize(3)];
-    qrcode_initText(&qrcode, qrcodeData, 3, ECC_LOW, url);
-    return qrcode.size * MODULE_SIZE;
-}

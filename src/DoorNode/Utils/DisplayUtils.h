@@ -20,9 +20,6 @@ public:
                            uint8_t textSize,
                            uint16_t color);
 
-    // Format time string from RTC
-    static String formatTime(const char *timeStr);
-
     // Format data age (for "Updated Xs ago")
     static void formatDataAge(unsigned long millisAge, char *buffer, size_t bufferSize);
 
