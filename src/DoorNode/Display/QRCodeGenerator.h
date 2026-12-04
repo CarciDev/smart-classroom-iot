@@ -20,9 +20,6 @@ public:
                            int16_t y,
                            const char *url);
 
-    // Get QR code size in pixels for layout calculation
-    static int getQRCodeSize(const char *url);
-
 private:
     static const int MODULE_SIZE = 2; // 2x2 pixels per QR module
 };

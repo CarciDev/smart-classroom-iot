@@ -24,17 +24,6 @@ void DisplayUtils::centerText(ThinkInk_270_Tricolor_Z70 *display,
     display->print(text);
 }
 
-String DisplayUtils::formatTime(const char *timeStr)
-{
-    // timeStr format from Nano: "YYYY-MM-DD HH:MM:SS"
-    // Extract just the time portion
-    if (strlen(timeStr) >= 19)
-    {
-        return String(timeStr + 11); // Skip to HH:MM:SS
-    }
-    return String(timeStr);
-}
-
 void DisplayUtils::formatDataAge(unsigned long millisAge, char *buffer, size_t bufferSize)
 {
     unsigned long seconds = millisAge / 1000;

@@ -1,7 +1,7 @@
 /**
  * HardwareManager.h
  *
- * Manages GPIO initialization, interrupts, and hardware pin states
+ * Manages GPIO initialization and hardware pin states
  * Centralizes hardware access for Door Node
  */
 
@@ -26,24 +26,6 @@ public:
 
     // GPIO State
     bool isDoorOpen() const;
-    void setStatusLED(bool state);
-
-    // Interrupt flags (accessed by ISRs)
-    static volatile bool buttonPressed;
-    static volatile bool fingerprintDetected;
-
-    // Interrupt handlers
-    static void IRAM_ATTR buttonISR();
-    static void IRAM_ATTR fingerprintWakeupISR();
-
-    // Debouncing
-    bool checkButtonPress();
-    void resetButtonFlag();
-
-private:
-    static HardwareManager *instance;
-    unsigned long lastButtonPress;
-    static const unsigned long BUTTON_DEBOUNCE_DELAY = 200;
 };
 
 #endif // HARDWARE_MANAGER_H

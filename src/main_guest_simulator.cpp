@@ -45,23 +45,6 @@ unsigned long lastBlink = 0;
 bool ledState = false;
 
 /**
- * Calculate XOR checksum for notification packet
- */
-uint8_t calculateChecksum(const NotificationPacket &packet)
-{
-    uint8_t sum = 0;
-    const uint8_t* data = (const uint8_t*)&packet;
-    size_t checksumOffset = offsetof(NotificationPacket, checksum);
-
-    for (size_t i = 0; i < checksumOffset; i++)
-    {
-        sum ^= data[i];
-    }
-
-    return sum;
-}
-
-/**
  * Create and send a notification packet
  */
 bool sendNotification(NotificationType type, const char* message)
@@ -79,7 +62,7 @@ bool sendNotification(NotificationType type, const char* message)
     strncpy(packet.message, message, sizeof(packet.message) - 1);
     packet.message[sizeof(packet.message) - 1] = '\0';
     packet.timestamp = millis();
-    packet.checksum = calculateChecksum(packet);
+    packet.checksum = packetChecksum(packet);
 
     // Print packet details
     Serial.printf("  Type: %s (%d)\n",
@@ -193,7 +176,7 @@ void testWrongPassword()
     strncpy(packet.password, "wrongpass123", sizeof(packet.password) - 1);
     strncpy(packet.message, "This should be rejected", sizeof(packet.message) - 1);
     packet.timestamp = millis();
-    packet.checksum = calculateChecksum(packet);
+    packet.checksum = packetChecksum(packet);
 
     Serial.println("  ⚠️  Using WRONG password: wrongpass123");
     Serial.println("  Expected: Door Node should reject this");

@@ -141,7 +141,6 @@ private:
     void updateAverages();
     DistanceCategory categorizeDistance(float distance);
     void checkPostureWarning();
-    uint8_t calculateChecksum(const OccupancyPacket &packet);
 };
 
 #endif // DESK_NODE_H

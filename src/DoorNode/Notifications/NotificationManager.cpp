@@ -24,26 +24,6 @@ bool NotificationManager::validatePassword(const char* password)
     return strcmp(password, NOTIFICATION_PASSWORD) == 0;
 }
 
-uint8_t NotificationManager::calculateChecksum(const NotificationPacket &packet)
-{
-    uint8_t sum = 0;
-    const uint8_t* data = (const uint8_t*)&packet;
-    // Calculate checksum over all bytes except the checksum field itself
-    size_t checksumOffset = offsetof(NotificationPacket, checksum);
-
-    for (size_t i = 0; i < checksumOffset; i++)
-    {
-        sum ^= data[i];
-    }
-
-    return sum;
-}
-
-bool NotificationManager::validateChecksum(const NotificationPacket &packet)
-{
-    return packet.checksum == calculateChecksum(packet);
-}
-
 int NotificationManager::findDuplicateLog(const char* message)
 {
     for (int i = 0; i < logCount; i++)
@@ -66,7 +46,7 @@ bool NotificationManager::addNotification(const NotificationPacket &packet)
     }
 
     // Validate checksum
-    if (!validateChecksum(packet))
+    if (!packetChecksumValid(packet))
     {
         Serial.println("  [NotifMgr] ❌ Invalid checksum");
         return false;

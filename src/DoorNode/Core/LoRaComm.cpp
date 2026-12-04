@@ -265,7 +265,8 @@ bool LoRaComm::checkMessages(WeatherPacket &packet)
 
     if (state == RADIOLIB_ERR_NONE)
     {
-        if (packet.nodeId == 1 && packet.packetType == 0)
+        if (packet.nodeId == 1 && packet.packetType == 0 &&
+            packetChecksumValid(packet))
         {
             radio->startReceive();
             return true;
@@ -332,7 +333,7 @@ bool LoRaComm::checkOccupancy(OccupancyPacket &packet)
     if (state == RADIOLIB_ERR_NONE)
     {
         // Verify it's actually an occupancy packet type
-        if (packet.packetType == PKT_TYPE_OCCUPANCY)
+        if (packet.packetType == PKT_TYPE_OCCUPANCY && packetChecksumValid(packet))
         {
             radio->startReceive();
             return true;

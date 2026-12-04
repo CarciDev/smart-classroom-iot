@@ -18,14 +18,6 @@ FingerprintAuth::FingerprintAuth(NanoController *nano)
 {
 }
 
-// Static member definition
-volatile bool FingerprintAuth::fingerDetected = false;
-
-void IRAM_ATTR FingerprintAuth::isrFingerTouch()
-{
-    fingerDetected = true;
-}
-
 FingerprintAuth::~FingerprintAuth()
 {
     if (finger)
